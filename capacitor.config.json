@@ -1,0 +1,14 @@
+{
+  "appId": "id.langkah.nanda",
+  "appName": "Langkah",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#F2F5FB"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_langkah",
+      "iconColor": "#1D4ED8"
+    }
+  }
+}

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Langkah Nanda</title>
 <meta name="theme-color" content="#1D4ED8">
+<meta name="color-scheme" content="light only">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Langkah">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -28,12 +29,17 @@
   --s1:12px; --s2:15px; --s3:20px; --s4:32px;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0B1020; --card:#151C2F; --ink:#EEF2FA; --ink2:rgba(238,242,250,.78); --ink3:rgba(238,242,250,.58); --line:rgba(238,242,250,.10); --sunk:#1F2840;
-  --brand:#4C7DFF; --brand-ink:#FFFFFF; --brand-soft:rgba(76,125,255,.16);
-  --cpns:#FF4D5A; --toefl:#5B8CFF; --tr:#34D06E; --sport:#FFC93C; --eval:#A3B0C6; --sun:#FFC93C;
-  --good:#34D06E; --warn:#FF5C68;
-  --shadow:0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
+/* Always light: the owner asked for a bright app, even when the phone is in dark mode. */
+.sw{width:52px;height:32px;border-radius:99px;background:var(--sunk);position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sw[aria-checked="true"]{background:var(--good)} .sw[aria-checked="true"]::after{transform:translateX(20px)}
+.setrow{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.setrow:first-child{border-top:0}
+.bell{width:48px;height:48px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;flex:none;color:var(--brand);position:relative}
+.bell svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bell .on{position:absolute;top:10px;right:11px;width:9px;height:9px;border-radius:50%;background:var(--good);border:2px solid var(--card)}
+.bell .on.off{background:var(--cpns)}
+.update{background:var(--sun);color:#1A1400;border-radius:20px;padding:16px;display:flex;gap:12px;align-items:center}
 *{box-sizing:border-box;margin:0}
 html,body{min-height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--f);font-size:var(--s2);font-weight:500;line-height:1.5;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
@@ -316,7 +322,8 @@ const IC = {
  notebook:'<path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M6 3v18M10 8h5M10 12h5"/>',
  run:'<circle cx="14" cy="4" r="2"/><path d="M6 21l3-6 3 2v4M9 15l1-5 4 1 2 3h3M10 10l-3 2"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
- play:'<path d="M8 5v14l11-7z"/>'
+ play:'<path d="M8 5v14l11-7z"/>',
+ bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'
 };
 const svg = (name, extra) => '<svg viewBox="0 0 24 24"'+(extra||'')+'>'+IC[name]+'</svg>';
 
@@ -351,6 +358,8 @@ const phaseOf = w => PHASES.findIndex(p => w>=p.w[0] && w<=p.w[1]);
 const KEY = "langkah-nanda";
 let S = {name:"Nanda", started:false, days:{}, scores:[], ms:{}, lastParty:""};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e){}
+const NOTIF_DEFAULT = {on:true, sport:"04:50", study:"19:20", nudge:"21:00", weekly:true};
+S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{});
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast("Tidak bisa menyimpan — memori HP penuh?"); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 const day = k => S.days[k] || (S.days[k] = {done:[], sport:false, feel:0, note:""});
@@ -407,7 +416,8 @@ function renderOnboarding(){
       goalRow("tr","Siap tes penerjemah HPI","± 350 kata per jam, arti tetap tepat"),
       goalRow("sport","Tetap bugar","Olahraga 4 kali seminggu")),
     h("p",{class:"small muted", text:startTxt+". Semua data tersimpan di HP ini."}),
-    h("button",{class:"btn", onclick:()=>{ S.started = true; save(); boot(); }}, "Ayo mulai")
+    CAP ? h("p",{class:"small muted", text:"Setelah ini HP akan minta izin notifikasi — izinkan supaya pengingat olahraga, belajar dan alarm timer bisa berbunyi."}) : null,
+    h("button",{class:"btn", onclick:async()=>{ S.started = true; save(); boot(); if (CAP && LN){ await askPerms(); await scheduleAll(); render(); } }}, "Ayo mulai")
   ));
 }
 function goalRow(g,t,s){ return h("div",{class:"goalrow", style:"--g:"+GR[g].c}, h("div",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"b", text:t}), h("div",{class:"small muted", text:s}))); }
@@ -420,8 +430,15 @@ function renderHari(){
   document.getElementById("cta").hidden = true;
   // header
   const sub = !inPlan(today()) && idx(today())<0 ? "Rencana dimulai "+dayLong(START) : (isToday ? dayLong(sel) : dayLong(sel)+" · bukan hari ini");
-  out.push(h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text: isToday ? greet()+", "+S.name+"!" : "Rencana "+HARI[sel.getDay()]})));
-  if (deferredInstall && !standalone()) out.push(installBanner());
+  const remindOn = CAP && S.notif.on && perm==="granted";
+  out.push(h("div",{class:"row", style:"align-items:flex-start"},
+    h("div",{class:"stack grow", style:"gap:4px"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text: isToday ? greet()+", "+S.name+"!" : "Rencana "+HARI[sel.getDay()]})),
+    h("button",{class:"bell", onclick:openSettings, "aria-label":"Pengingat & alarm"+(CAP?(remindOn?" (aktif)":" (mati)"):"")}, h("span",{html:svg("bell")}), CAP ? h("span",{class:"on"+(remindOn?"":" off")}) : null)));
+  if (newVer) out.push(h("div",{class:"update"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Versi baru "+newVer+" tersedia"}), h("div",{class:"small", text:"Unduh lalu pasang di atas aplikasi ini. Datamu tetap aman."})),
+    h("a",{class:"btn", style:"width:auto;padding:12px 16px;text-decoration:none", href:APK_URL, target:"_blank", rel:"noopener"}, "Unduh")));
+  if (!CAP && /android/i.test(navigator.userAgent)) out.push(h("a",{class:"banner", href:APK_URL, style:"text-decoration:none;color:inherit"}, h("img",{src:"icon-192.png", alt:""}),
+    h("div",{class:"grow"}, h("div",{class:"b", text:"Pasang aplikasi Android"}), h("div",{class:"small muted", text:"Dengan pengingat harian dan alarm timer."})), h("span",{class:"b", style:"color:var(--brand)", text:"Unduh"})));
+  else if (deferredInstall && !standalone()) out.push(installBanner());
   if (!p){ out.push(h("div",{class:"card", text:"Hari ini di luar 20 minggu rencana."})); return out; }
 
   // hero ring
@@ -462,7 +479,7 @@ function renderHari(){
   if (p.sport){
     out.push(h("div",{class:"sec-t", text:"Pagi"}));
     out.push(taskBtn({g:"sport", title:"Olahraga 30 menit", sub:"Menunya kita bahas nanti — centang kalau sudah", done:d.sport,
-      onTick:()=>{ d.sport=!d.sport; save(); if (d.sport) toast("Mantap! Badan bergerak, otak lebih segar 💪"); render(); },
+      onTick:()=>{ d.sport=!d.sport; save(); scheduleAll(); if (d.sport) toast("Mantap! Badan bergerak, otak lebih segar 💪"); render(); },
       onOpen:()=>openHow("OLAH","Olahraga 30 menit", 30, null)}));
   }
   // evening
@@ -505,7 +522,7 @@ function taskBtn(o){
 function toggle(k,i){
   const d = day(k), had = d.done.includes(i);
   d.done = had ? d.done.filter(x=>x!==i) : d.done.concat(i).sort();
-  save();
+  save(); scheduleAll();
   const p = planFor(fromKey(k));
   if (!had && d.done.length===p.sessions.length && S.lastParty!==k){ S.lastParty = k; save(); celebrate(fromKey(k)); }
   else if (!had) toast(["Satu langkah lagi ✓","Bagus, lanjut!","Tercatat ✓","Sedikit demi sedikit 🌱"][Math.floor(Math.random()*4)]);
@@ -541,7 +558,7 @@ function startFocus(k,i){
   try { actx = actx || new (window.AudioContext||window.webkitAudioContext)(); } catch(e){}
   const s = planFor(fromKey(k)).sessions[i];
   F = {k, i, total:s[2]*60, endAt:Date.now()+s[2]*60000, paused:null};
-  saveF(); showFocus();
+  saveF(); showFocus(); alarmFor();
 }
 function saveF(){ try { F ? localStorage.setItem(KEY+"-focus", JSON.stringify(F)) : localStorage.removeItem(KEY+"-focus"); } catch(e){} }
 function leftSec(){ return F.paused!=null ? F.paused : Math.max(0, Math.round((F.endAt-Date.now())/1000)); }
@@ -564,7 +581,7 @@ function showFocus(){
       h("div",{class:"g2"}, pauseBtn, h("button",{class:"btn ghost", onclick:()=>endFocus(false)}, "Berhenti dulu"))));
   pauseBtn.addEventListener("click",()=>{
     if (F.paused!=null){ F.endAt = Date.now()+F.paused*1000; F.paused=null; } else F.paused = leftSec();
-    saveF(); upd();
+    saveF(); upd(); alarmFor();
   });
   document.body.append(ov); lockScreen(true);
   function upd(){
@@ -580,7 +597,7 @@ function showFocus(){
 }
 function chime(){ try{ if(!actx) return; [0,.25,.5].forEach((t,j)=>{ const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=[660,880,1100][j]; g.gain.setValueAtTime(.18,actx.currentTime+t); g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+.35); o.connect(g); g.connect(actx.destination); o.start(actx.currentTime+t); o.stop(actx.currentTime+t+.4); }); if (navigator.vibrate) navigator.vibrate([120,80,120]); }catch(e){} }
 function endFocus(markDone){
-  const f = F; F = null; saveF(); showFocus();
+  const f = F; F = null; saveF(); showFocus(); alarmFor();
   if (f && markDone && !day(f.k).done.includes(f.i)) toggle(f.k, f.i); else render();
 }
 document.addEventListener("visibilitychange",()=>{ if (!document.hidden && F) showFocus(); });
@@ -769,7 +786,14 @@ function renderJalan(){
 /* =================== MATERI & DATA =================== */
 function renderLain(){
   const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:"Gratis kecuali buku · ketuk untuk membuka"}), h("div",{class:"h", text:"Materi belajar"}))];
-  if (!standalone()) out.push(installBanner(true));
+  out.push(h("button",{class:"card row", style:"text-align:left;width:100%;padding:16px", onclick:openSettings},
+    h("span",{class:"bell", style:"box-shadow:none;background:var(--brand-soft)", html:svg("bell")}),
+    h("div",{class:"grow"}, h("div",{class:"b", text:"Pengingat & alarm"}),
+      h("div",{class:"small muted", text: CAP ? (S.notif.on && perm==="granted" ? "Aktif · olahraga "+S.notif.sport+" · belajar "+S.notif.study : "Mati — ketuk untuk menyalakan") : "Tersedia di aplikasi Android"})),
+    h("span",{class:"muted", style:"font-size:var(--s3)", text:"›"})));
+  if (!CAP) out.push(h("a",{class:"banner", href:APK_URL, style:"text-decoration:none;color:inherit"}, h("img",{src:"icon-192.png", alt:""}),
+    h("div",{class:"grow"}, h("div",{class:"b", text:"Unduh aplikasi Android"}), h("div",{class:"small muted", text:"Lengkap dengan notifikasi pengingat dan alarm timer."})), h("span",{class:"b", style:"color:var(--brand)", text:"Unduh"})));
+  if (!CAP && isIOS && !standalone()) out.push(installBanner(true));
   RES.forEach(([g,items])=>{
     out.push(h("div",{class:"card res stack", style:"--g:"+GR[g].c},
       h("div",{class:"row"}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"b", text:GR[g].name})),
@@ -787,22 +811,32 @@ function renderLain(){
     h("button",{class:"btn ghost", onclick:()=>file.click()}, "Pulihkan dari file cadangan"), file));
   return out;
 }
-function backup(){
-  const blob = new Blob([JSON.stringify({app:"langkah-nanda", v:1, saved:new Date().toISOString(), data:S}, null, 1)], {type:"application/json"});
-  const a = h("a",{href:URL.createObjectURL(blob), download:"langkah-nanda-cadangan-"+keyOf(today())+".json"});
+async function backup(){
+  const json = JSON.stringify({app:"langkah-nanda", v:1, saved:new Date().toISOString(), data:S}, null, 1);
+  const name = "langkah-nanda-cadangan-"+keyOf(today())+".json";
+  if (CAP && P.Filesystem && P.Share){
+    try {
+      const r = await P.Filesystem.writeFile({path:name, data:json, directory:"CACHE", encoding:"utf8"});
+      await P.Share.share({title:"Cadangan Langkah", text:"Cadangan data Langkah Nanda", files:[r.uri], dialogTitle:"Simpan cadangan ke…"});
+      toast("Pilih Drive, WhatsApp atau Files untuk menyimpan");
+    } catch(e){ if (!/cancel/i.test(String(e && (e.message||e)))) toast("Cadangan gagal dibuat"); }
+    return;
+  }
+  const blob = new Blob([json], {type:"application/json"});
+  const a = h("a",{href:URL.createObjectURL(blob), download:name});
   document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   toast("File cadangan disimpan ke folder Download");
 }
 function restore(f){
   if (!f) return;
   f.text().then(t=>{ const j = JSON.parse(t); if (!j || j.app!=="langkah-nanda" || !j.data) throw 0;
-    S = Object.assign({name:"Nanda", started:true, days:{}, scores:[], ms:{}}, j.data); save(); toast("Data dipulihkan ✓"); render(); })
+    S = Object.assign({name:"Nanda", started:true, days:{}, scores:[], ms:{}}, j.data); S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{}); save(); scheduleAll(); toast("Data dipulihkan ✓"); render(); })
    .catch(()=> toast("File ini bukan cadangan Langkah Nanda"));
 }
 
 /* =================== INSTALL =================== */
 let deferredInstall = null;
-const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const standalone = () => CAP || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferredInstall = e; if (S.started) render(); });
 window.addEventListener("appinstalled", ()=>{ deferredInstall = null; toast("Terpasang di layar utama ✓"); render(); });
@@ -812,6 +846,132 @@ function installBanner(always){
   if (!always) return null;
   return h("div",{class:"banner"}, h("img",{src:"icon-192.png", alt:""}), h("div",{class:"grow"}, h("div",{class:"b", text:"Pasang di layar utama"}),
     h("div",{class:"small muted", text: isIOS ? "Di Safari: ketuk tombol Bagikan, lalu \"Tambahkan ke Layar Utama\"." : "Di Chrome: ketuk ⋮ lalu \"Instal aplikasi\" atau \"Tambahkan ke layar utama\"."})));
+}
+
+/* =================== ANDROID: notifications, alarms, back button =================== */
+// Inside the Android app (Capacitor) the native plugins are reachable on window.Capacitor.Plugins.
+const CAP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const P = CAP ? (window.Capacitor.Plugins || {}) : {};
+const LN = P.LocalNotifications, APP = P.App;
+const REPO = "yaumalatsal/monitoring-daily", APK_URL = "https://github.com/"+REPO+"/releases/latest/download/Langkah-Nanda.apk";
+const TIMER_ID = 9000, TEST_ID = 9500, NICON = {smallIcon:"ic_stat_langkah", iconColor:"#1D4ED8"};
+let perm = CAP ? "prompt" : "none", exact = "granted", appVersion = "", newVer = null, schedCount = 0, schedChain = Promise.resolve();
+const atTime = (date, hhmm) => { const [hh,mm] = String(hhmm||"00:00").split(":").map(Number); return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh||0, mm||0); };
+
+async function refreshPerms(){
+  if (!LN) return;
+  try { perm = (await LN.checkPermissions()).display; } catch(e){}
+  try { if (LN.checkExactNotificationSetting) exact = (await LN.checkExactNotificationSetting()).exact_alarm; } catch(e){}
+}
+async function askPerms(){
+  if (!LN) return;
+  try { perm = (await LN.requestPermissions()).display; } catch(e){}
+  if (perm!=="granted") toast("Izin ditolak. Buka Pengaturan HP → Aplikasi → Langkah → Notifikasi.");
+}
+function scheduleAll(){ if (CAP && LN) schedChain = schedChain.then(doSchedule).catch(()=>{}); return schedChain; }
+async function doSchedule(){
+  const pend = ((await LN.getPending()).notifications || []).filter(n => n.id!==TIMER_ID && n.id!==TEST_ID);
+  if (pend.length) await LN.cancel({notifications: pend.map(n=>({id:n.id}))});
+  schedCount = 0;
+  if (!S.notif.on || perm!=="granted") return;
+  const now = new Date(), list = [];
+  const push = (id, when, title, body) => { if (when > now) list.push(Object.assign({id, title, body, channelId:"pengingat", schedule:{at:when, allowWhileIdle:true}}, NICON)); };
+  for (let i=0;i<14;i++){
+    const d = addDays(today(), i), p = planFor(d); if (!p) continue;
+    const dd = S.days[keyOf(d)] || {done:[], sport:false}, n = idx(d);
+    if (d.getDay()===1) push(5000+p.week, atTime(d,"06:30"), "Minggu ke-"+p.week+" dimulai ⭐", "Langkah penting minggu ini: "+WK[p.week-1][3]+".");
+    if (p.sport && !dd.sport) push(1000+n, atTime(d,S.notif.sport), "Waktunya olahraga 🏃", "30 menit saja. Badan segar, belajar nanti malam lebih fokus.");
+    const left = p.sessions.filter((s,j)=>!(dd.done||[]).includes(j));
+    if (left.length){
+      push(2000+n, atTime(d,S.notif.study), "Waktunya belajar 📚", "Malam ini "+dur(left.reduce((a,s)=>a+s[2],0))+": "+left[0][1]+(left.length>1 ? " dan "+(left.length-1)+" sesi lain." : "."));
+      push(3000+n, atTime(d,S.notif.nudge), "Jangan putus rantainya 🔥", left.length===p.sessions.length ? "Belum ada sesi hari ini. Satu sesi 15–30 menit pun sudah dihitung." : "Tinggal "+left.length+" sesi lagi. Selesaikan satu dulu, ya.");
+    }
+    if (S.notif.weekly && d.getDay()===0) push(4000+p.week, atTime(d,"20:30"), "Simpan cadangan & intip minggu depan 💾", "Tab Materi → Simpan cadangan. Lalu lihat fokus minggu ke-"+Math.min(WEEKS,p.week+1)+" di tab Perjalanan.");
+  }
+  push(6001, atTime(addDays(TOEFL_DATE,-1),"19:00"), "Besok tes TOEFL ITP ✍️", "Siapkan KTP dan kartu ujian, cek lokasi, lalu tidur cukup. Kamu sudah siap.");
+  push(6002, atTime(addDays(START,4*7),"07:00"), "Saatnya daftar TOEFL ITP resmi", "Cari jadwal sekitar "+dShort(TOEFL_DATE)+" di IIEF atau pusat bahasa kampus terdekat.");
+  if (list.length) await LN.schedule({notifications:list});
+  schedCount = list.length;
+}
+function alarmFor(){
+  if (!CAP || !LN) return;
+  LN.cancel({notifications:[{id:TIMER_ID}]}).catch(()=>{}).then(()=>{
+    if (!F || F.paused!=null || perm!=="granted") return;
+    const p = planFor(fromKey(F.k)); if (!p) return;
+    LN.schedule({notifications:[Object.assign({id:TIMER_ID, title:"Waktu habis ⏰", body:p.sessions[F.i][1]+" selesai. Buka Langkah untuk mencentang.", channelId:"alarm", schedule:{at:new Date(F.endAt), allowWhileIdle:true}}, NICON)]}).catch(()=>{});
+  });
+}
+const cmpVer = (a,b) => { const x=a.split(".").map(Number), y=b.split(".").map(Number); for (let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if (d) return d; } return 0; };
+async function checkUpdate(){
+  if (!CAP || !appVersion) return;
+  try { const r = await fetch("https://api.github.com/repos/"+REPO+"/releases/latest"); if (!r.ok) return;
+    const v = String((await r.json()).tag_name||"").replace(/^v/,""); if (v && cmpVer(v, appVersion)>0){ newVer = v; render(); } } catch(e){}
+}
+async function nativeInit(){
+  if (!CAP) return;
+  try { const SB = P.StatusBar; await SB.setStyle({style:"LIGHT"}); await SB.setBackgroundColor({color:"#F2F5FB"}); } catch(e){}
+  if (LN){
+    try { await LN.createChannel({id:"pengingat", name:"Pengingat harian", description:"Olahraga, belajar dan rantai harian", importance:4, visibility:1, vibration:true}); } catch(e){}
+    try { await LN.createChannel({id:"alarm", name:"Alarm timer", description:"Bunyi saat waktu sesi belajar habis", importance:5, visibility:1, vibration:true}); } catch(e){}
+    await refreshPerms();
+    if (S.started && S.notif.on && perm!=="granted" && perm!=="denied") await askPerms();
+    LN.addListener("localNotificationActionPerformed", ()=>{ $layer.replaceChildren(); setTab("hari"); if (F) showFocus(); });
+  }
+  try { appVersion = (await APP.getInfo()).version; } catch(e){}
+  if (APP){
+    APP.addListener("backButton", ()=>{
+      const party = document.querySelector(".party");
+      if ($layer.firstChild){ $layer.replaceChildren(); return; }
+      if (party){ party.remove(); document.querySelectorAll(".conf").forEach(c=>c.remove()); return; }
+      if (document.getElementById("focus")) return;
+      if (tab!=="hari"){ setTab("hari"); return; }
+      APP.minimizeApp();
+    });
+    APP.addListener("resume", async ()=>{ await refreshPerms(); const t = today(); if (inPlan(t) && keyOf(t)!==lastDay){ lastDay = keyOf(t); sel = t; } scheduleAll(); render(); if (F) showFocus(); });
+  }
+  await scheduleAll(); render(); checkUpdate();
+}
+
+function openSettings(){
+  sheet(close => {
+    if (!CAP) return [h("div",{class:"h", text:"Pengingat & alarm"}),
+      h("p",{class:"muted", text:"Notifikasi pengingat dan alarm timer bekerja di aplikasi Android Langkah, bahkan saat aplikasi ditutup."}),
+      h("a",{class:"btn", href:APK_URL, style:"text-decoration:none"}, "Unduh aplikasi Android"),
+      h("p",{class:"small muted", text:"Setelah terunduh, buka file Langkah-Nanda.apk lalu izinkan pemasangan dari browser bila diminta."}),
+      h("button",{class:"btn ghost", onclick:close}, "Tutup")];
+    const reopen = () => { close(); openSettings(); };
+    const sw = (on, label, fn) => h("button",{class:"sw", role:"switch", "aria-checked":on?"true":"false", "aria-label":label, onclick:fn});
+    const timeRow = (key, label, hint) => h("div",{class:"setrow"},
+      h("div",{class:"grow"}, h("div",{class:"b", text:label}), h("div",{class:"small muted", text:hint})),
+      h("input",{type:"time", value:S.notif[key], "aria-label":label, style:"width:120px;flex:none", onchange:e=>{ if (e.target.value){ S.notif[key]=e.target.value; save(); scheduleAll().then(()=>toast("Jam "+label.toLowerCase()+" → "+e.target.value)); } }}));
+    const active = S.notif.on && perm==="granted";
+    const out = [
+      h("div",{class:"h", text:"Pengingat & alarm"}),
+      h("div",{class:"card", style:"padding:16px"},
+        h("div",{class:"setrow"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Pengingat harian"}),
+          h("div",{class:"small muted", text: active ? schedCount+" pengingat terjadwal untuk 2 minggu ke depan" : "Mati"})),
+          sw(S.notif.on, "Pengingat harian", async ()=>{ S.notif.on = !S.notif.on; save(); if (S.notif.on && perm!=="granted") await askPerms(); await scheduleAll(); render(); reopen(); }))),
+    ];
+    if (perm!=="granted") out.push(h("div",{class:"update"}, h("div",{class:"grow small b", text:"Izin notifikasi belum diberikan, jadi pengingat & alarm tidak akan muncul."}),
+      h("button",{class:"btn", style:"width:auto;padding:12px 16px", onclick:async()=>{ await askPerms(); await scheduleAll(); render(); reopen(); }}, "Izinkan")));
+    if (perm==="granted" && exact!=="granted" && LN.changeExactNotificationSetting) out.push(h("div",{class:"update"}, h("div",{class:"grow small b", text:"Supaya alarm berbunyi tepat waktu, izinkan \"Alarm & pengingat\"."}),
+      h("button",{class:"btn", style:"width:auto;padding:12px 16px", onclick:async()=>{ try { await LN.changeExactNotificationSetting(); } catch(e){} await refreshPerms(); await scheduleAll(); reopen(); }}, "Buka")));
+    out.push(h("div",{class:"card", style:"padding:16px"},
+      timeRow("sport","Olahraga pagi","Hanya di hari jadwal olahraga"),
+      timeRow("study","Mulai belajar","Berisi sesi apa saja malam itu"),
+      timeRow("nudge","Pengingat rantai","Hanya muncul kalau belum selesai"),
+      h("div",{class:"setrow"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Minggu malam"}), h("div",{class:"small muted", text:"Ingatkan simpan cadangan & cek minggu depan"})),
+        sw(S.notif.weekly, "Pengingat Minggu malam", async ()=>{ S.notif.weekly = !S.notif.weekly; save(); await scheduleAll(); reopen(); }))));
+    out.push(h("p",{class:"small muted", text:"Alarm timer: saat kamu menekan ▶ Mulai, HP akan berbunyi ketika waktunya habis — walau layar mati atau aplikasi ditutup. Senin pagi juga ada pengingat langkah penting minggu itu."}));
+    out.push(h("button",{class:"btn soft", onclick:async()=>{
+      if (perm!=="granted"){ await askPerms(); if (perm!=="granted") return; }
+      await LN.schedule({notifications:[Object.assign({id:TEST_ID, title:"Tes berhasil 🎉", body:"Pengingat Langkah sudah aktif di HP ini.", channelId:"alarm", schedule:{at:new Date(Date.now()+5000), allowWhileIdle:true}}, NICON)]});
+      toast("Notifikasi tes muncul dalam 5 detik");
+    }}, "Coba notifikasi (5 detik)"));
+    out.push(h("p",{class:"small muted", text:"Versi aplikasi "+(appVersion||"-")+". Kalau notifikasi tidak muncul di HP Xiaomi/Oppo/Vivo: Pengaturan → Aplikasi → Langkah → izinkan Mulai otomatis dan matikan penghemat baterai."}));
+    out.push(h("button",{class:"btn ghost", onclick:close}, "Tutup"));
+    return out;
+  });
 }
 
 /* =================== FRAME =================== */
@@ -824,16 +984,18 @@ function render(){
   window.scrollTo(0, y);
 }
 function boot(){ render(); window.scrollTo(0,0); if (F) showFocus(); }
-document.querySelectorAll("nav.tabs button").forEach(b=> b.addEventListener("click",()=>{
-  tab = b.dataset.tab; armed = null;
-  document.querySelectorAll("nav.tabs button").forEach(x=>{ x.classList.toggle("on", x===b); x.setAttribute("aria-current", x===b?"page":"false"); });
+function setTab(t){
+  tab = t; armed = null;
+  document.querySelectorAll("nav.tabs button").forEach(x=>{ const on = x.dataset.tab===t; x.classList.toggle("on", on); x.setAttribute("aria-current", on?"page":"false"); });
   render(); window.scrollTo(0,0);
-}));
+}
+document.querySelectorAll("nav.tabs button").forEach(b=> b.addEventListener("click",()=>setTab(b.dataset.tab)));
 // day changes while the app stays open
 let lastDay = keyOf(today());
 setInterval(()=>{ const k = keyOf(today()); if (k!==lastDay){ lastDay = k; if (inPlan(today())) sel = today(); render(); } }, 60000);
 boot();
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+nativeInit();
+if (!CAP && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
 </script>
 </body>
