@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Langkah Nanda</title>
-<meta name="theme-color" content="#0E8A6A">
+<meta name="theme-color" content="#1D4ED8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Langkah">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,21 +18,21 @@
 /* Layout: phone-first single column; primary action floats in the thumb zone above a 4-tab bar.
    Type: 4 sizes (12/15/20/32), 2 weights (500/700). Spacing on an 8-pt grid. */
 :root{
-  --bg:#F5F7F6; --card:#FFFFFF; --ink:#18211E; --ink2:rgba(24,33,30,.74); --ink3:rgba(24,33,30,.56); --line:rgba(24,33,30,.08); --sunk:#EBEFED;
-  --brand:#0E8A6A; --brand-ink:#FFFFFF; --brand-soft:rgba(14,138,106,.10);
-  --cpns:#3D63DD; --toefl:#0A8FA6; --tr:#D98200; --sport:#EE5A36; --eval:#66768C; --sun:#FFC83D;
-  --good:#1E8A4C; --warn:#C25B00;
-  --shadow:0 8px 24px rgba(14,80,62,.08), 0 1px 2px rgba(14,80,62,.06);
+  --bg:#F2F5FB; --card:#FFFFFF; --ink:#101828; --ink2:rgba(16,24,40,.76); --ink3:rgba(16,24,40,.58); --line:rgba(16,24,40,.09); --sunk:#E9EEF7;
+  --brand:#1D4ED8; --brand-ink:#FFFFFF; --brand-soft:rgba(29,78,216,.10);
+  --cpns:#E11D2E; --toefl:#1D4ED8; --tr:#15A34A; --sport:#E0A100; --eval:#5B6B85; --sun:#FFC400; --sun-ink:#1A1400;
+  --good:#15A34A; --warn:#E11D2E;
+  --shadow:0 8px 24px rgba(29,78,216,.08), 0 1px 2px rgba(16,24,40,.06);
   --f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
   --s1:12px; --s2:15px; --s3:20px; --s4:32px;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0F1513; --card:#18201D; --ink:#EAF1EE; --ink2:rgba(234,241,238,.76); --ink3:rgba(234,241,238,.56); --line:rgba(234,241,238,.09); --sunk:#212B27;
-  --brand:#34C29C; --brand-ink:#06231B; --brand-soft:rgba(52,194,156,.14);
-  --cpns:#7B98FF; --toefl:#3CC4D8; --tr:#FFB340; --sport:#FF8A66; --eval:#9AA8BC;
-  --good:#5FD38D; --warn:#FFAA5C;
+  --bg:#0B1020; --card:#151C2F; --ink:#EEF2FA; --ink2:rgba(238,242,250,.78); --ink3:rgba(238,242,250,.58); --line:rgba(238,242,250,.10); --sunk:#1F2840;
+  --brand:#4C7DFF; --brand-ink:#FFFFFF; --brand-soft:rgba(76,125,255,.16);
+  --cpns:#FF4D5A; --toefl:#5B8CFF; --tr:#34D06E; --sport:#FFC93C; --eval:#A3B0C6; --sun:#FFC93C;
+  --good:#34D06E; --warn:#FF5C68;
   --shadow:0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
 *{box-sizing:border-box;margin:0}
 html,body{min-height:100%}
@@ -59,14 +59,20 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:var(--s1);font-weight:700;padding:4px 12px;border-radius:999px;background:var(--brand-soft);color:var(--brand)}
 .pill.sport{background:color-mix(in srgb,var(--sport) 12%,transparent);color:var(--sport)}
 .pill.sun{background:color-mix(in srgb,var(--sun) 28%,transparent);color:var(--ink)}
+.hero-card{background:var(--brand);color:#fff;box-shadow:0 12px 32px color-mix(in srgb,var(--brand) 35%,transparent)}
+.hero-card .muted{color:rgba(255,255,255,.85)}
+.hero-card .ring .track{stroke:rgba(255,255,255,.22)} .hero-card .ring .val{stroke:var(--sun)}
+.hero-card .pill{background:rgba(255,255,255,.16);color:#fff}
+.hero-card .pill.sun{background:var(--sun);color:#1A1400}
 
 /* week strip */
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .wd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:16px;min-height:44px}
 .wd .n{font-size:var(--s1);color:var(--ink3)}
 .wd .dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:var(--s1);font-weight:700;border:2px solid var(--line);font-variant-numeric:tabular-nums}
-.wd.part .dot{border-color:var(--brand);background:linear-gradient(to top,var(--brand-soft) 50%,transparent 50%)}
-.wd.full .dot{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.wd.part .dot{border-color:var(--good);background:linear-gradient(to top,color-mix(in srgb,var(--good) 18%,transparent) 50%,transparent 50%)}
+.wd.full .dot{background:var(--good);border-color:var(--good);color:#fff}
+.wd.sel .dot{box-shadow:0 0 0 3px var(--brand)}
 .wd.sel{background:var(--card);box-shadow:var(--shadow)}
 .wd.sel .n{color:var(--ink);font-weight:700}
 .wd.today .n::after{content:" •";color:var(--brand)}
@@ -74,7 +80,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 /* tasks */
 .task{display:flex;align-items:center;gap:16px;background:var(--card);border-radius:20px;padding:16px;box-shadow:var(--shadow);text-align:left;width:100%;transition:transform .15s}
 .task:active{transform:scale(.98)}
-.ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--g) 13%,transparent);color:var(--g)}
+.ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--g) 15%,transparent);color:color-mix(in srgb,var(--g) 82%,var(--ink))}
 .ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .task .t{font-weight:700;line-height:1.35}
 .task .s{font-size:var(--s1);color:var(--ink3);margin-top:2px}
@@ -82,7 +88,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tick svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .task.done{background:color-mix(in srgb,var(--g) 8%,var(--card))}
 .task.done .t{color:var(--ink2);text-decoration:line-through;text-decoration-color:var(--ink3)}
-.task.done .tick{background:var(--g);border-color:var(--g);color:#fff;animation:pop .35s}
+.task.done .tick{background:var(--g);border-color:var(--g);color:var(--tick-ink,#fff);animation:pop .35s}
 @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 
 /* feelings */
@@ -104,7 +110,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--s1);font-weig
 .link{color:var(--brand);font-weight:700;min-height:44px;display:inline-flex;align-items:center}
 .cta{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:5;padding:0 max(16px,env(safe-area-inset-left,0px)) 0 max(16px,env(safe-area-inset-right,0px));pointer-events:none}
 .cta .in{max-width:488px;margin:0 auto;pointer-events:auto}
-.cta .btn{justify-content:flex-start;text-align:left}
+.cta .btn{justify-content:flex-start;text-align:left;background:var(--sun);color:#1A1400;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 24px color-mix(in srgb,var(--sun) 45%,transparent)}
 .cta .btn .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* tab bar */
@@ -426,7 +432,7 @@ function renderHari(){
   else if (done===0){ msg = isToday ? "Hari ini "+dur(p.total) : dur(p.total)+" belajar"; msg2 = n+" sesi kecil menunggumu. Mulai dari yang pertama saja."; }
   else { msg = "Tinggal "+dur(left)+" lagi"; msg2 = (n-done)+" sesi lagi, kamu sudah setengah jalan."; }
   const ws = weekSum(sel), st = streak();
-  out.push(h("div",{class:"card stack16"},
+  out.push(h("div",{class:"card stack16 hero-card"},
     h("div",{class:"hero"},
       h("div",{class:"ring", html:'<svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="val" cx="50" cy="50" r="44" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct))+'"/></svg>'},
         h("div",{class:"c"}, h("div",null, h("div",{class:"big", text:done+"/"+n}), h("div",{class:"small muted", text:"sesi"})))),
@@ -488,7 +494,7 @@ function renderHari(){
   return out;
 }
 function taskBtn(o){
-  const card = h("div",{class:"task"+(o.done?" done":""), style:"--g:"+GR[o.g].c});
+  const card = h("div",{class:"task"+(o.done?" done":""), style:"--g:"+GR[o.g].c+(o.g==="sport"?";--tick-ink:#1A1400":"")});
   card.append(
     h("button",{class:"row grow", style:"text-align:left;gap:16px;min-height:48px", onclick:o.onOpen, "aria-label":"Lihat cara: "+o.title},
       h("span",{class:"ico", html:svg(GR[o.g].ic)}),
