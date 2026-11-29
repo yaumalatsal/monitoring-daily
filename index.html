@@ -121,7 +121,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:var(--s1);font-weig
 
 /* tab bar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:4px max(8px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 4px) max(8px,env(safe-area-inset-right,0px))}
-nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
 nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:var(--s1);color:var(--ink3);min-height:56px}
 nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button.on{color:var(--brand);font-weight:700}
@@ -207,6 +207,7 @@ details[open] summary::after{transform:rotate(-135deg)}
 <nav class="tabs" id="tabs" hidden><div class="in">
   <button data-tab="hari" class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hari ini</button>
   <button data-tab="target"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Target</button>
+  <button data-tab="latih"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Latihan</button>
   <button data-tab="jalan"><svg viewBox="0 0 24 24"><path d="M4 19c4 0 4-6 8-6s4-8 8-8"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/></svg>Perjalanan</button>
   <button data-tab="lain"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg>Materi</button>
 </div></nav>
@@ -246,7 +247,14 @@ const PRACTICE = {
  "TIU-L": {topic:"TIU.VERBAL", n:8},
  "TIU-K": {topic:"TIU.NUM.KUANT", n:10},
  "TWK-2": {section:"TWK", n:15},
- "SKD-2": {n:40}
+ "SKD-2": {section:"TWK,TIU", n:40},
+ "ENG": {topic:"TF.VOCAB", n:8},
+ "TF-1": {topic:"TF.STRUCT", n:10},
+ "TF-2": {topic:"TF.WE", n:10},
+ "TF-5": {topic:"TF.READ", n:5},
+ "TF-6": {topic:"TF.VOCAB", n:10},
+ "TR-3": {topic:"TRJ.ISTILAH", n:10},
+ "TR-K": {topic:"TRJ.BAKU", n:10}
 };
 
 // Periods: S = sprint to SKD, U = exam week, L = after SKD (TOEFL, translation, SKB).
@@ -285,19 +293,20 @@ const HOW = {
  "TIU-H":["Soal hitung cepat dari bank soal: pecahan, desimal, persen. Tanpa kalkulator, kerjakan di kertas. Hafalkan pasangan umum seperti 0,125 = 1/8.","13 dari 15 benar."],
  "TIU-L":["Soal silogisme dari bank soal. Gambar lingkaran Venn atau tulis bentuknya (jika P maka Q). Hati-hati dengan kesimpulan yang membalik kalimat.","7 dari 8 benar."],
  "TIU-K":["Perbandingan kuantitatif: hitung nilai P dan Q dulu, baru pilih hubungannya. Ingat: x% dari y selalu sama dengan y% dari x.","9 dari 10 benar."],
- "ENG":["15 menit saja supaya bahasa Inggris tetap hangat sampai TOEFL setelah SKD: ulang kartu Anki atau dengarkan 1 audio VOA/BBC.","Rutin, tidak perlu berat."],
+ "ENG":["8 soal kosakata akademik dari bank soal TOEFL, supaya bahasa Inggris tetap hangat. Tambah 1 audio VOA/BBC bila sempat.","6 dari 8 benar."],
+ "TR-K":["10 soal kata baku dari bank soal (sesuai KBBI). Catat kata yang masih salah dan ulangi besok.","9 dari 10 benar."],
  "TKP-0":["Baca ulang 7 nilai BerAKHLAK dan cara menilai pilihan TKP (tab Materi). Jangan belajar materi baru menjelang ujian.","Kamu bisa menyebutkan ketujuh nilai tanpa melihat."],
  "SKD-UJIAN":["Datang 60 menit sebelum sesi. Bawa KTP asli dan kartu ujian dari SSCASN. Kerjakan bagian terkuat dulu, lewati soal lebih dari 1½ menit, dan isi semua jawaban TKP. Setelah selesai, catat nilaimu di tab Target.","Kamu sudah berlatih untuk ini. Tenang dan fokus."],
  "SKB-1":["Bila lolos SKD: pelajari materi SKB sesuai jabatan yang kamu lamar (lihat pengumuman instansi). Bila belum lolos: pakai slot ini untuk TOEFL.","Tahu kisi-kisi SKB jabatanmu."],
- "TF-1":["Pelajari 1 materi grammar dari buku Longman (10 menit), lalu kerjakan 15 soal dalam 9 menit dan bahas.","13 dari 15 benar."],
- "TF-2":["25 soal mencari bagian kalimat yang salah. Tulis jenis kesalahannya: kata kerja, bentuk kata, kesejajaran, kata depan.","20 dari 25 benar."],
+ "TF-1":["10 soal Structure dari bank soal (format TOEFL ITP: melengkapi kalimat). Setiap pembahasan menyebut aturan tata bahasanya — catat aturan yang masih asing.","8 dari 10 benar."],
+ "TF-2":["10 soal Written Expression dari bank soal: pilih bagian kalimat yang salah. Tulis jenis kesalahannya: kata kerja, bentuk kata, kesejajaran, kata depan.","8 dari 10 benar."],
  "TF-3":["20 menit soal listening. Lalu 10 menit menirukan: putar audio 1 menit dari VOA atau BBC, ulangi kalimat demi kalimat.","4 dari 5 soal percakapan pendek benar."],
- "TF-5":["2 bacaan, masing-masing 11 menit. Baca sekilas 1 menit, baca soalnya, lalu cari jawabannya di teks.","8 dari 10 benar dalam waktu."],
- "TF-6":["Tambah 15 kata dari Academic Word List ke Anki, masing-masing dengan 1 contoh kalimat. Ulang kartu yang muncul hari ini.","Seluruh daftar (570 kata) selesai sekitar Minggu 10."],
+ "TF-5":["1 bacaan + 5 soal dari bank soal (sekitar 11 menit). Baca sekilas 1 menit, baca soalnya, lalu cari jawabannya di teks — setiap kunci punya bukti kalimat di bacaan.","4 dari 5 benar."],
+ "TF-6":["10 soal kosakata akademik dari bank soal, lalu masukkan kata yang salah ke Anki dengan 1 contoh kalimat.","8 dari 10 benar."],
  "TF-7":["Simulasi penuh tanpa jeda: Listening 35 menit, Structure 25 menit, Reading 55 menit. Ubah jumlah benar jadi skor dengan tabel di buku, lalu catat di tab Target.","Skor di atas 550 di dua simulasi terakhir."],
  "TR-1":["Terjemahkan ±250 kata berita bahasa Inggris (misal Antara English). Lalu bandingkan dengan versi Indonesianya dan catat pilihan kata yang berbeda. Catat jumlah kata & menitnya di tab Target.","Lebih cepat dan lebih sedikit salah makna dari minggu lalu."],
  "TR-2":["Terjemahkan ±200 kata teks resmi Indonesia ke bahasa Inggris. Cek padanan kata di Linguee.","Maksimal 1 kesalahan makna."],
- "TR-3":["Tambah 10 istilah ke glosarium pribadimu (Inggris | Indonesia | sumber). Lalu baca ulang terjemahanmu sendiri khusus ejaan dan kata baku.","Tidak ada kesalahan ejaan."],
+ "TR-3":["10 soal padanan istilah Badan Bahasa dari bank soal. Tambahkan istilah yang salah ke glosarium pribadimu (Inggris | Indonesia | sumber).","9 dari 10 benar."],
  "TR-5":["Seperti tes sungguhan: 1–2 teks, 90 menit, kamus seperlunya. Nilai sendiri: arti tepat, terasa alami, istilah benar, ejaan rapi. Catat di tab Target.","Sekitar 500 kata selesai dengan maksimal 2 kesalahan makna."],
  "UM-1":["Lihat lagi soal-soal yang salah. Untuk tiap soal tulis: topiknya, kenapa salah (belum paham / kurang teliti / kehabisan waktu), dan aturan yang benar.","Kesalahan yang sama tidak terulang minggu depan."],
  "UM-2":["Buka tab Perjalanan, baca fokus minggu depan, lalu tulis 3 prioritas di catatan hari ini.","Kamu tahu apa yang dikerjakan Senin besok."],
@@ -381,7 +390,9 @@ function planFor(d){
   if (per === "U") h = keyOf(d) === keyOf(EXAM()) ? "Ujian" : "Hari";
   else if (per === "L" && h === "Sabtu") h = w%2 ? "Sabtu-Ganjil" : "Sabtu-Genap";
   const t = T[per+"|"+h];
-  let sessions = t[1].filter(x=>allowedGroup(grOf(x[0])));   // drop TOEFL / translation work the profile does not aim for
+  let base = t[1];
+  if (per === "S" && focusMode() === "seimbang"){ base = base.filter(x=>x[0]!=="ENG"); if (SEIMBANG[h]) base = base.concat([SEIMBANG[h]]); }
+  let sessions = base.filter(x=>allowedGroup(grOf(x[0])));   // drop TOEFL / translation work the profile does not aim for
   if (!sessions.length) sessions = [["UM-1","Ulas materi minggu ini",30]];
   return {week:w, period:per, sport:t[0], sessions, total:sessions.reduce((a,s)=>a+s[2],0)};
 }
@@ -523,7 +534,7 @@ function openProfile(){
     const form = h("form",{class:"stack16", onsubmit:async e=>{ e.preventDefault(); btn.disabled = true; err.textContent = "";
         const profile = {pendidikan:v("pMajor").trim().toUpperCase()||null, domisili:v("pDom").trim()||null, target_jabatan:v("pJab").trim()||null,
           exam_date: v("pExam")||null, target_skd: Number(v("pSkd"))||400, target_toefl: Number(v("pToefl"))||550,
-          goals:{toefl:document.getElementById("pgT").checked, penerjemah:document.getElementById("pgP").checked}};
+          goals:{toefl:document.getElementById("pgT").checked, penerjemah:document.getElementById("pgP").checked}, mode: v("pMode")};
         try { S.account = await apiCall("/v1/me/profile", {name:v("pName").trim(), profile}); applyProfile(); save(); scheduleAll(); syncAll(); close(); toast("Profil disimpan — rencana disesuaikan"); render(); }
         catch(e2){ err.textContent = e2.status ? (e2.message || "Periksa isian.") : "Butuh internet untuk menyimpan profil."; btn.disabled = false; } }},
       h("div",{class:"h", text:"Profil belajar"}),
@@ -538,6 +549,8 @@ function openProfile(){
       h("div",{class:"small b", text:"Tujuan selain CPNS"}),
       h("label",{class:"row small"}, h("input",{type:"checkbox", id:"pgT", checked: pf.goals.toefl !== false ? true : null, style:"width:24px;min-height:24px"}), "Tes TOEFL ITP"),
       h("label",{class:"row small"}, h("input",{type:"checkbox", id:"pgP", checked: pf.goals.penerjemah ? true : null, style:"width:24px;min-height:24px"}), "Sertifikasi penerjemah"),
+      h("label",{class:"f"}, "Pembagian fokus sebelum SKD", h("select",{id:"pMode"}, h("option",{value:"skd_dulu", selected: pf.mode!=="seimbang" ? true : null}, "SKD dulu — TOEFL & penerjemah 15 menit saja"),
+        h("option",{value:"seimbang", selected: pf.mode==="seimbang" ? true : null}, "Seimbang — drill TOEFL / penerjemah setiap hari"))),
       err, btn,
       h("button",{class:"btn ghost", type:"button", onclick:async()=>{ try { await apiCall("/v1/auth/logout", {}); } catch(e){} S.api = {}; S.account = null; authMode = null; save(); close(); render(); }}, "Keluar dari akun"));
     return [form];
@@ -561,8 +574,8 @@ function renderHari(){
     h("div",{class:"small muted", text:"Daftar di SSCASN dan pilih 1 formasi. Jangan menunggu hari terakhir — batas waktu tampil per instansi."}),
     h("div",{class:"g2"}, h("a",{class:"btn", href:"https://sscasn.bkn.go.id", target:"_blank", rel:"noopener", style:"text-decoration:none"}, "Buka SSCASN"),
       h("button",{class:"btn ghost", onclick:()=>{ S.registered = true; S.ms[1] = true; save(); scheduleAll(); toast("Mantap! Satu langkah besar ✓"); render(); }}, "Sudah daftar ✓"))));
-  if (newVer) out.push(h("div",{class:"update"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Versi baru "+newVer+" tersedia"}), h("div",{class:"small", text:"Unduh lalu pasang di atas aplikasi ini. Datamu tetap aman."})),
-    h("a",{class:"btn", style:"width:auto;padding:12px 16px;text-decoration:none", href:APK_URL, target:"_blank", rel:"noopener"}, "Unduh")));
+  if (newVer) out.push(h("div",{class:"update"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Versi baru "+newVer+" tersedia"}), h("div",{class:"small", text:"Ketuk Perbarui — datamu tetap aman."})),
+    h("button",{class:"btn", style:"width:auto;padding:12px 16px", onclick:openUpdate}, "Perbarui")));
   if (!CAP && /android/i.test(navigator.userAgent)) out.push(h("a",{class:"banner", href:APK_URL, style:"text-decoration:none;color:inherit"}, h("img",{src:"icon-192.png", alt:""}),
     h("div",{class:"grow"}, h("div",{class:"b", text:"Pasang aplikasi Android"}), h("div",{class:"small muted", text:"Dengan pengingat harian dan alarm timer."})), h("span",{class:"b", style:"color:var(--brand)", text:"Unduh"})));
   else if (deferredInstall && !standalone()) out.push(installBanner());
@@ -869,6 +882,65 @@ function openScore(kind){
   });
 }
 
+/* =================== LATIHAN (three tracks) =================== */
+const VERIF = {kutipan_dicek_otomatis:"Kutipan dicek ke naskah UUD 1945.", dihitung_otomatis:"Kunci dihitung dan diperiksa ulang otomatis.",
+  aturan_logika:"Bentuk penalaran sah.", aturan_bahasa:"Kunci berdasarkan aturan bahasa yang disebut di penjelasan.",
+  sumber_kbbi:"Sesuai KBBI / padanan istilah Badan Bahasa.", bukti_teks_dicek:"Bukti jawaban dicek ada di bacaan."};
+const focusMode = () => (S.account && S.account.profile && S.account.profile.mode) || "skd_dulu";
+const SEIMBANG = {Senin:["TF-1","Structure TOEFL (bank soal)",15], Selasa:["TR-K","Kata baku KBBI (bank soal)",15], Rabu:["TF-6","Kosakata akademik (bank soal)",15],
+  Kamis:["TR-3","Padanan istilah (bank soal)",15], Jumat:["TF-2","Written Expression (bank soal)",15]};
+const TRACKS = [
+ {g:"cpns", name:"CPNS · SKD", note:"TKP tidak ada di bank soal karena kunci resminya tidak dipublikasikan — latih lewat tryout dan kartu BerAKHLAK di tab Materi.", items:[
+   {name:"Campuran SKD (TWK + TIU)", cfg:{section:"TWK,TIU", n:30}},
+   {name:"Pasal UUD 1945", cfg:{section:"TWK", n:15}, topic:"TWK"},
+   {name:"Hitung cepat", cfg:{topic:"TIU.NUM.HITUNG", n:15}, topic:"TIU.NUM.HITUNG"},
+   {name:"Soal cerita", cfg:{topic:"TIU.NUM.CERITA", n:10}, topic:"TIU.NUM.CERITA"},
+   {name:"Deret angka", cfg:{topic:"TIU.NUM.DERET", n:10}, topic:"TIU.NUM.DERET"},
+   {name:"Perbandingan kuantitatif", cfg:{topic:"TIU.NUM.KUANT", n:10}, topic:"TIU.NUM.KUANT"},
+   {name:"Silogisme", cfg:{topic:"TIU.VERBAL", n:8}, topic:"TIU.VERBAL"}]},
+ {g:"toefl", name:"TOEFL ITP", note:"Soal buatan sendiri mengikuti format TOEFL ITP (bukan soal ETS). Listening tetap lewat audio VOA/BBC dan simulasi buku.", items:[
+   {name:"Campuran Structure & Written Expression", cfg:{topic:"TF", n:20}},
+   {name:"Structure", cfg:{topic:"TF.STRUCT", n:10}, topic:"TF.STRUCT"},
+   {name:"Written Expression", cfg:{topic:"TF.WE", n:10}, topic:"TF.WE"},
+   {name:"Kosakata akademik", cfg:{topic:"TF.VOCAB", n:10}, topic:"TF.VOCAB"},
+   {name:"Reading (1 bacaan)", cfg:{topic:"TF.READ", n:5}, topic:"TF.READ"}]},
+ {g:"tr", name:"Penerjemah", note:"Menerjemahkan teks bebas tetap lewat sesi harian dan dinilai sendiri; bank ini melatih ketepatan istilah, ejaan, dan pilihan terjemahan.", items:[
+   {name:"Campuran penerjemah", cfg:{section:"TRJ", n:20}},
+   {name:"Padanan istilah (Badan Bahasa)", cfg:{topic:"TRJ.ISTILAH", n:10}, topic:"TRJ.ISTILAH"},
+   {name:"Kata baku (KBBI)", cfg:{topic:"TRJ.BAKU", n:10}, topic:"TRJ.BAKU"},
+   {name:"Ejaan (EYD V)", cfg:{topic:"TRJ.EJAAN", n:8}, topic:"TRJ.EJAAN"},
+   {name:"Pilih terjemahan terbaik", cfg:{topic:"TRJ.KALIMAT", n:6}, topic:"TRJ.KALIMAT"}]}
+];
+function topicStats(prefix){
+  const T2 = REMOTE.topics || [], M = REMOTE.mastery || [];
+  const inT = c => c === prefix || c.startsWith(prefix+".");
+  const count = T2.filter(t=>inT(t.code)).reduce((a,t)=>a+Number(t.questions||0),0);
+  const ms = M.filter(m=>inT(m.topic_code)); const ans = ms.reduce((a,m)=>a+m.answered,0);
+  const pct = ans ? Math.round(ms.reduce((a,m)=>a+m.pct*m.answered,0)/ans) : null;
+  return {count, ans, pct};
+}
+function renderLatihan(){
+  const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:"Soal acak dari bank terverifikasi · hasilnya tercatat di akunmu"}), h("div",{class:"h", text:"Latihan"}))];
+  TRACKS.forEach(tr=>{
+    const on = allowedGroup(tr.g);
+    const kids = [h("div",{class:"top"}, h("span",{class:"ico", html:svg(GR[tr.g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted", text: on ? "Jalur aktif" : "Belum jadi tujuanmu"}), h("div",{class:"b", text:tr.name})))];
+    if (!on){
+      kids.push(h("p",{class:"small muted", text:"Aktifkan tujuan ini di profil supaya sesi hariannya ikut muncul. Kamu tetap bisa mencoba latihannya."}));
+      kids.push(h("button",{class:"btn soft", onclick:openProfile}, "Aktifkan di profil"));
+    }
+    tr.items.forEach(it=>{
+      const st = it.topic ? topicStats(it.topic) : null;
+      const sub = st ? (st.count ? st.count+" soal" : "") + (st.pct!=null ? " · "+st.pct+"% benar dari "+st.ans+" jawaban" : st.count ? " · belum dicoba" : "") : it.cfg.n+" soal acak";
+      kids.push(h("div",{class:"row", style:"padding:4px 0"}, h("div",{class:"grow"}, h("div",{class:"b", text:it.name}), h("div",{class:"small muted", text:sub})),
+        h("button",{class:"btn soft", style:"width:auto;padding:8px 16px;min-height:44px", onclick:()=>openPractice({code:null, title:it.name, cfg:it.cfg, g:tr.g})}, "Latih")));
+    });
+    kids.push(h("p",{class:"small muted", text:tr.note}));
+    out.push(h("div",{class:"card goal", style:"--g:"+GR[tr.g].c+(on?"":";opacity:.85")}, ...kids));
+  });
+  if (!REMOTE.topics) out.push(h("p",{class:"small muted", text:"Jumlah soal dan persentase benar muncul setelah tersambung internet."}));
+  return out;
+}
+
 /* =================== PERJALANAN =================== */
 function renderJalan(){
   const t = today(), wNow = Math.min(WEEKS, Math.max(1, weekOf(t))), started = idx(t)>=0, exam = EXAM();
@@ -1058,7 +1130,7 @@ function syncAll(){
       catch(e){ if (e.status === 422){ S.outbox.shift(); save(); continue; } break; }
     }
     const pend = S.account && S.account.profile && S.account.profile.pendidikan;
-    const jobs = [apiCall("/v1/findings"+(pend ? "?pendidikan="+encodeURIComponent(pend) : "")).then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d)];
+    const jobs = [apiCall("/v1/findings"+(pend ? "?pendidikan="+encodeURIComponent(pend) : "")).then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d), apiCall("/v1/topics").then(d=>REMOTE.topics=d)];
     if (pend) jobs.push(apiCall("/v1/formasi?limit=60&pendidikan="+encodeURIComponent(pend)).then(d=>REMOTE.formasi=d));
     if (S.api.token) jobs.push(apiCall("/v1/me").then(d=>{ S.account = d; applyProfile(); save(); }));
     if (S.api.token) jobs.push(apiCall("/v1/me/readiness").then(d=>REMOTE.readiness=d), apiCall("/v1/me/mastery").then(d=>REMOTE.mastery=d));
@@ -1076,7 +1148,7 @@ function startSession(k, i){
 }
 function openPracticeTopic(topic, title){ openPractice({code:null, title: title || "Latihan topik", cfg:{topic, n:10}}); }
 async function openPractice(ctx){
-  const cfg = ctx.cfg || PRACTICE[ctx.code], g = ctx.code ? grOf(ctx.code) : "cpns";
+  const cfg = ctx.cfg || PRACTICE[ctx.code], g = ctx.g || (ctx.code ? grOf(ctx.code) : "cpns");
   const box = h("div",{class:"focus", id:"practice", role:"dialog", "aria-modal":"true", "aria-label":"Latihan soal", style:"--g:"+GR[g].c});
   const close = ()=>{ box.remove(); render(); };
   const head = (sub)=> h("div",{class:"row"}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text:ctx.title})),
@@ -1137,7 +1209,7 @@ async function openPractice(ctx){
           !x.correct ? h("p",{class:"small", style:"margin-top:8px", text:"Jawabanmu: "+(mine ? mine+". "+opt(mine) : "dilewati")}) : null,
           h("p",{class:"small b", style:"margin-top:6px", text:"Kunci: "+x.answer_key+". "+opt(x.answer_key)}),
           h("p",{class:"small", style:"margin-top:6px", text:x.explanation}),
-          h("p",{class:"small muted", style:"margin-top:6px", text: x.verification==="kutipan_dicek_otomatis" ? "Kutipan dicek ke naskah UUD 1945." : x.verification==="dihitung_otomatis" ? "Kunci dihitung dan diperiksa ulang otomatis." : "Bentuk penalaran sah."})); }),
+          h("p",{class:"small muted", style:"margin-top:6px", text: VERIF[x.verification] || ""})); }),
       h("button",{class:"btn", style:"margin-top:8px", onclick:()=>{ box.remove(); if (ctx.k!=null && !day(ctx.k).done.includes(ctx.i)) toggle(ctx.k, ctx.i); else render(); syncAll(); }}, ctx.k!=null ? "Selesai, centang sesi ini" : "Selesai"));
     box.scrollTop = 0;
   }
@@ -1214,10 +1286,52 @@ function alarmFor(){
   });
 }
 const cmpVer = (a,b) => { const x=a.split(".").map(Number), y=b.split(".").map(Number); for (let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if (d) return d; } return 0; };
-async function checkUpdate(){
+let REL = null, lastUpdCheck = 0;
+async function checkUpdate(manual){
   if (!CAP || !appVersion) return;
-  try { const r = await fetch("https://api.github.com/repos/"+REPO+"/releases/latest"); if (!r.ok) return;
-    const v = String((await r.json()).tag_name||"").replace(/^v/,""); if (v && cmpVer(v, appVersion)>0){ newVer = v; render(); } } catch(e){}
+  if (!manual && Date.now() - lastUpdCheck < 6*3600*1000) return;
+  lastUpdCheck = Date.now();
+  try {
+    const r = await fetch("https://api.github.com/repos/"+REPO+"/releases/latest"); if (!r.ok) throw 0;
+    const j = await r.json(), v = String(j.tag_name||"").replace(/^v/,"");
+    const asset = (j.assets||[]).find(a=>a.name==="Langkah.apk") || (j.assets||[]).find(a=>/\.apk$/.test(a.name));
+    if (v && cmpVer(v, appVersion) > 0){
+      REL = {ver:v, notes:String(j.body||"").replace(/\*\*/g,""), url: asset ? asset.browser_download_url : APK_URL, size: asset ? asset.size : 0};
+      newVer = v; render();
+      const sn = S.updSnooze || {};
+      if (manual || sn.ver !== v || Date.now() - (sn.at||0) > 24*3600*1000) openUpdate();
+    } else if (manual) toast("Sudah versi terbaru ("+appVersion+")");
+  } catch(e){ if (manual) toast("Tidak bisa memeriksa pembaruan. Cek internet."); }
+}
+function openUpdate(){
+  if (!REL) return;
+  sheet(close => {
+    const bar = h("div",{class:"meter", hidden:true, html:'<i style="width:0%"></i>'}), status = h("div",{class:"small muted"});
+    const go = h("button",{class:"btn"}, "Perbarui sekarang");
+    const later = h("button",{class:"btn ghost", onclick:()=>{ S.updSnooze = {ver:REL.ver, at:Date.now()}; save(); close(); }}, "Nanti saja");
+    const fallback = h("a",{class:"link small", href:REL.url, target:"_blank", rel:"noopener", hidden:true}, "Unduh lewat browser ↗");
+    go.addEventListener("click", async ()=>{
+      go.disabled = true; later.disabled = true; bar.hidden = false; status.textContent = "Mengunduh…";
+      let listener = null;
+      try {
+        if (!(P.Filesystem && P.FileOpener)) throw new Error("plugin");
+        listener = await P.Filesystem.addListener("progress", ev=>{ const pct = ev.contentLength ? Math.round(ev.bytes/ev.contentLength*100) : 0;
+          bar.firstChild.style.width = pct+"%"; status.textContent = "Mengunduh… "+pct+"%"; });
+        const res = await P.Filesystem.downloadFile({url:REL.url, path:"Langkah-"+REL.ver+".apk", directory:"CACHE", progress:true});
+        status.textContent = "Membuka pemasang… Pilih Perbarui / Instal.";
+        await P.FileOpener.open({filePath: res.path, contentType:"application/vnd.android.package-archive"});
+        S.updSnooze = {ver:REL.ver, at:Date.now()}; save();
+      } catch(e){
+        status.textContent = "Pembaruan otomatis tidak berhasil di HP ini. Unduh lewat browser, lalu buka file Langkah.apk.";
+        fallback.hidden = false; go.disabled = false; later.disabled = false;
+      } finally { if (listener && listener.remove) listener.remove(); }
+    });
+    return [h("div",{class:"h", text:"Pembaruan tersedia"}),
+      h("div",{class:"small muted", text:"Versi "+REL.ver+" (kamu memakai "+appVersion+")"+(REL.size ? " · "+(REL.size/1048576).toFixed(1)+" MB" : "")}),
+      REL.notes ? h("div",{class:"live", style:"white-space:pre-wrap", text:REL.notes}) : null,
+      h("p",{class:"small muted", text:"Data, akun, dan catatanmu tetap aman. Android akan meminta izin memasang dari aplikasi ini sekali saja."}),
+      bar, status, go, later, fallback];
+  });
 }
 async function nativeInit(){
   if (!CAP) return;
@@ -1240,7 +1354,7 @@ async function nativeInit(){
       if (tab!=="hari"){ setTab("hari"); return; }
       APP.minimizeApp();
     });
-    APP.addListener("resume", async ()=>{ await refreshPerms(); const t = today(); if (inPlan(t) && keyOf(t)!==lastDay){ lastDay = keyOf(t); sel = t; } scheduleAll(); render(); if (F) showFocus(); syncAll(); });
+    APP.addListener("resume", async ()=>{ await refreshPerms(); const t = today(); if (inPlan(t) && keyOf(t)!==lastDay){ lastDay = keyOf(t); sel = t; } scheduleAll(); render(); if (F) showFocus(); syncAll(); checkUpdate(); });
   }
   await scheduleAll(); render(); checkUpdate();
 }
@@ -1281,6 +1395,7 @@ function openSettings(){
       await LN.schedule({notifications:[Object.assign({id:TEST_ID, title:"Tes berhasil 🎉", body:"Pengingat Langkah sudah aktif di HP ini.", channelId:"alarm", schedule:{at:new Date(Date.now()+5000), allowWhileIdle:true}}, NICON)]});
       toast("Notifikasi tes muncul dalam 5 detik");
     }}, "Coba notifikasi (5 detik)"));
+    out.push(h("button",{class:"btn soft", onclick:()=>{ close(); checkUpdate(true); }}, "Cek pembaruan"));
     out.push(h("p",{class:"small muted", text:"Versi aplikasi "+(appVersion||"-")+". Kalau notifikasi tidak muncul di HP Xiaomi/Oppo/Vivo: Pengaturan → Aplikasi → Langkah → izinkan Mulai otomatis dan matikan penghemat baterai."}));
     out.push(h("button",{class:"btn ghost", onclick:close}, "Tutup"));
     return out;
@@ -1293,7 +1408,7 @@ function render(){
   document.getElementById("tabs").hidden = false;
   if (tab!=="hari") document.getElementById("cta").hidden = true;
   const y = window.scrollY;
-  $app.replaceChildren(...(tab==="hari"?renderHari(): tab==="target"?renderTarget(): tab==="jalan"?renderJalan(): renderLain()));
+  $app.replaceChildren(...(tab==="hari"?renderHari(): tab==="target"?renderTarget(): tab==="latih"?renderLatihan(): tab==="jalan"?renderJalan(): renderLain()));
   window.scrollTo(0, y);
 }
 function boot(){ render(); window.scrollTo(0,0); if (F) showFocus(); }
@@ -1310,7 +1425,11 @@ applyProfile();
 boot();
 if (S.started && S.account) syncAll();
 nativeInit();
-if (!CAP && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+if (!CAP && "serviceWorker" in navigator && location.protocol.startsWith("http")){
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then(reg=>{ setInterval(()=>reg.update().catch(()=>{}), 6*3600*1000); }).catch(()=>{});
+  navigator.serviceWorker.addEventListener("controllerchange", ()=>{ if (hadController) toast("Versi baru sudah terpasang ✓"); });
+}
 })();
 </script>
 </body>
