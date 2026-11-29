@@ -1,7 +1,7 @@
 {
-  "name": "Langkah Nanda",
+  "name": "Langkah CPNS",
   "short_name": "Langkah",
-  "description": "Teman harian menuju CPNS, TOEFL ITP dan sertifikasi penerjemah 2027.",
+  "description": "Teman belajar harian menuju SKD CPNS, TOEFL ITP dan sertifikasi penerjemah.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",

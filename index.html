@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Langkah Nanda</title>
+<title>Langkah CPNS</title>
 <meta name="theme-color" content="#1D4ED8">
 <meta name="color-scheme" content="light only">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -381,13 +381,15 @@ function planFor(d){
   if (per === "U") h = keyOf(d) === keyOf(EXAM()) ? "Ujian" : "Hari";
   else if (per === "L" && h === "Sabtu") h = w%2 ? "Sabtu-Ganjil" : "Sabtu-Genap";
   const t = T[per+"|"+h];
-  return {week:w, period:per, sport:t[0], sessions:t[1], total:t[1].reduce((a,s)=>a+s[2],0)};
+  let sessions = t[1].filter(x=>allowedGroup(grOf(x[0])));   // drop TOEFL / translation work the profile does not aim for
+  if (!sessions.length) sessions = [["UM-1","Ulas materi minggu ini",30]];
+  return {week:w, period:per, sport:t[0], sessions, total:sessions.reduce((a,s)=>a+s[2],0)};
 }
 const phaseOf = w => phases().findIndex(p => w>=p.w[0] && w<=p.w[1]);
 
 /* =================== STORAGE (on this phone) =================== */
 const KEY = "langkah-nanda";
-let S = {name:"Nanda", started:false, days:{}, scores:[], ms:{}, lastParty:""};
+let S = {name:"", started:false, days:{}, scores:[], ms:{}, lastParty:"", account:null};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e){}
 const NOTIF_DEFAULT = {on:true, sport:"04:50", study:"19:20", nudge:"21:00", weekly:true};
 S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{});
@@ -433,25 +435,114 @@ let tab = "hari";
 let sel = (()=>{ const t = today(); return idx(t)<0 ? new Date(START) : idx(t)>=DAYS ? addDays(START,DAYS-1) : t; })();
 let goalKind = "skd", armed = null;
 
-/* =================== ONBOARDING =================== */
-function renderOnboarding(){
+/* =================== ACCOUNT & PROFILE =================== */
+// Each person signs in; their profile (major, goals, targets, exam date) shapes the plan, targets and news.
+const MAJORS = ["S-1 PENDIDIKAN BAHASA INGGRIS","S-1 BAHASA INGGRIS","S-1 SASTRA INGGRIS","S-1 PENDIDIKAN BAHASA INDONESIA","S-1 PENDIDIKAN MATEMATIKA",
+  "S-1 PENDIDIKAN GURU SEKOLAH DASAR","S-1 ILMU HUKUM","S-1 ILMU KOMUNIKASI","S-1 ADMINISTRASI PUBLIK","S-1 MANAJEMEN","S-1 AKUNTANSI","S-1 STATISTIKA","S-1 KEHUTANAN","S-1 KEPERAWATAN"];
+let GOALS = {toefl:true, penerjemah:true};
+function applyProfile(){
+  const pf = (S.account && S.account.profile) || {};
+  GOAL.skd = pf.target_skd || 400; GOAL.toefl = pf.target_toefl || 550;
+  GOALS = {toefl: !pf.goals || pf.goals.toefl !== false, penerjemah: !pf.goals || !!pf.goals.penerjemah};
+  if (pf.exam_date) S.examDate = pf.exam_date;
+  if (S.account && S.account.name) S.name = S.account.name;
+}
+const allowedGroup = g => g === "toefl" ? GOALS.toefl : g === "tr" ? GOALS.penerjemah : true;
+function onAuth(r){
+  S.api = {token:r.token, id:r.account.id}; S.account = r.account; S.started = true;
+  applyProfile(); save(); boot(); syncAll();
+  if (CAP && LN){ askPerms().then(()=>scheduleAll()).then(render); }
+}
+let authMode = null;
+function renderAuth(){
   document.getElementById("tabs").hidden = true; document.getElementById("cta").hidden = true;
-  const startTxt = idx(today())<0 ? "Mulai "+dayLong(START) : "Sudah berjalan sejak "+dayLong(START);
+  const err = h("div",{class:"small b", style:"color:var(--cpns)", role:"alert"});
+  const busy = (btn, on) => { btn.disabled = on; btn.style.opacity = on ? .6 : 1; };
+  const run = async (btn, path, body) => {
+    err.textContent = ""; busy(btn, true);
+    try { onAuth(await apiCall(path, body, {anon:true})); }
+    catch(e){ err.textContent = e.status === 429 ? "Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi." : (e.message || "Tidak bisa tersambung. Cek internet lalu coba lagi."); }
+    finally { busy(btn, false); }
+  };
+  const field = (id, label, attrs) => h("label",{class:"f"}, label, h("input", Object.assign({id}, attrs||{})));
+  const v = id => (document.getElementById(id)||{}).value || "";
+  let form = null;
+  if (authMode === "claim"){
+    const btn = h("button",{class:"btn", type:"submit"}, "Aktifkan akun");
+    form = h("form",{class:"stack16", onsubmit:e=>{ e.preventDefault();
+        if (v("pw1").length < 8) return err.textContent = "Kata sandi minimal 8 karakter.";
+        if (v("pw1") !== v("pw2")) return err.textContent = "Kedua kata sandi belum sama.";
+        run(btn, "/v1/auth/claim", {code:v("code"), password:v("pw1")}); }},
+      h("div",{class:"h", text:"Aktifkan akun"}),
+      h("p",{class:"small muted", text:"Masukkan kode aktivasi yang kamu terima, lalu buat kata sandimu sendiri. Kode hanya bisa dipakai sekali."}),
+      field("code","Kode aktivasi",{placeholder:"XXXX-XXXX", autocapitalize:"characters", autocomplete:"one-time-code", required:true}),
+      field("pw1","Kata sandi baru",{type:"password", autocomplete:"new-password", minlength:"8", required:true}),
+      field("pw2","Ulangi kata sandi",{type:"password", autocomplete:"new-password", minlength:"8", required:true}), err, btn);
+  } else if (authMode === "login"){
+    const btn = h("button",{class:"btn", type:"submit"}, "Masuk");
+    form = h("form",{class:"stack16", onsubmit:e=>{ e.preventDefault(); run(btn, "/v1/auth/login", {username:v("user"), password:v("pw1")}); }},
+      h("div",{class:"h", text:"Masuk"}),
+      field("user","Nama pengguna",{autocomplete:"username", autocapitalize:"none", required:true}),
+      field("pw1","Kata sandi",{type:"password", autocomplete:"current-password", required:true}), err, btn);
+  } else if (authMode === "register"){
+    const btn = h("button",{class:"btn", type:"submit"}, "Buat akun");
+    const dl = h("datalist",{id:"majors"}, MAJORS.map(m=>h("option",{value:m})));
+    form = h("form",{class:"stack16", onsubmit:e=>{ e.preventDefault();
+        if (v("pw1").length < 8) return err.textContent = "Kata sandi minimal 8 karakter.";
+        run(btn, "/v1/auth/register", {username:v("user").trim().toLowerCase(), password:v("pw1"), name:v("nm").trim(),
+          profile:{pendidikan:v("major").trim().toUpperCase()||null, domisili:v("dom").trim()||null, goals:{toefl:document.getElementById("gT").checked, penerjemah:document.getElementById("gP").checked}}}); }},
+      h("div",{class:"h", text:"Buat akun baru"}),
+      field("nm","Nama panggilan",{required:true, maxlength:"60"}),
+      field("user","Nama pengguna",{autocapitalize:"none", autocomplete:"username", pattern:"[a-z0-9_.]{3,30}", title:"3–30 huruf kecil, angka, titik atau garis bawah", required:true}),
+      field("pw1","Kata sandi (min. 8 karakter)",{type:"password", autocomplete:"new-password", minlength:"8", required:true}),
+      h("label",{class:"f"}, "Jurusan (seperti di ijazah)", h("input",{id:"major", list:"majors", placeholder:"mis. S-1 PENDIDIKAN BAHASA INGGRIS"}), dl),
+      field("dom","Domisili",{placeholder:"mis. Sidoarjo, Jawa Timur"}),
+      h("div",{class:"small b", text:"Tujuan selain CPNS"}),
+      h("label",{class:"row small"}, h("input",{type:"checkbox", id:"gT", checked:true, style:"width:24px;min-height:24px"}), "Tes TOEFL ITP"),
+      h("label",{class:"row small"}, h("input",{type:"checkbox", id:"gP", style:"width:24px;min-height:24px"}), "Sertifikasi penerjemah"), err, btn);
+  }
   $app.replaceChildren(h("div",{class:"onb"},
     h("img",{src:"icon-192.png", alt:"", width:"72", height:"72", style:"border-radius:20px"}),
-    h("div",{class:"stack"}, h("div",{class:"big", style:"font-family:var(--f)", text:"Halo, Nanda 👋"}),
-      h("p",{class:"muted", text:"Satu sampai dua jam sehari. Pendaftaran CPNS sudah dibuka dan SKD berlangsung Januari–Maret 2027, jadi kita fokus SKD dulu, lalu TOEFL dan penerjemah."})),
-    h("div",{class:"stack"},
-      goalRow("cpns","Lolos SKD CPNS","Total skor di atas 400 dari 550"),
-      goalRow("toefl","TOEFL ITP resmi","Skor 550, tes setelah SKD"),
-      goalRow("tr","Siap tes penerjemah HPI","± 350 kata per jam, arti tetap tepat"),
-      goalRow("sport","Tetap bugar","Olahraga 4 kali seminggu")),
-    h("p",{class:"small muted", text:startTxt+". Semua data tersimpan di HP ini."}),
-    CAP ? h("p",{class:"small muted", text:"Setelah ini HP akan minta izin notifikasi — izinkan supaya pengingat olahraga, belajar dan alarm timer bisa berbunyi."}) : null,
-    h("button",{class:"btn", onclick:async()=>{ S.started = true; save(); boot(); syncAll(); if (CAP && LN){ await askPerms(); await scheduleAll(); render(); } }}, "Ayo mulai")
-  ));
+    h("div",{class:"stack"}, h("div",{class:"big", style:"font-family:var(--f)", text:"Langkah CPNS"}),
+      h("p",{class:"muted", text:"Teman belajar harian menuju SKD CPNS 2026: rencana yang mengikuti tanggal ujianmu, latihan dari bank soal terverifikasi, dan kabar resmi seleksi."})),
+    form ? h("div",{class:"card"}, form) : h("div",{class:"stack"},
+      h("button",{class:"btn", onclick:()=>{ authMode = "claim"; render(); }}, "Aktifkan dengan kode"),
+      h("button",{class:"btn soft", onclick:()=>{ authMode = "login"; render(); }}, "Masuk ke akun"),
+      h("button",{class:"btn ghost", onclick:()=>{ authMode = "register"; render(); }}, "Buat akun baru")),
+    form ? h("button",{class:"link", onclick:()=>{ authMode = null; render(); }}, "‹ Kembali") : null,
+    h("p",{class:"small muted", text:"Centang dan catatan harian tersimpan di HP ini; hasil latihan dan tryout tersimpan di akunmu di monitor.yaumalatsal.com."})));
+  const first = $app.querySelector("input"); if (first) setTimeout(()=>first.focus(), 50);
 }
-function goalRow(g,t,s){ return h("div",{class:"goalrow", style:"--g:"+GR[g].c}, h("div",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"b", text:t}), h("div",{class:"small muted", text:s}))); }
+
+function openProfile(){
+  const A = S.account || {}, pf = Object.assign({goals:{toefl:true, penerjemah:false}}, A.profile||{});
+  sheet(close => {
+    const err = h("div",{class:"small b", style:"color:var(--cpns)", role:"alert"});
+    const v = id => document.getElementById(id).value;
+    const btn = h("button",{class:"btn", type:"submit"}, "Simpan profil");
+    const form = h("form",{class:"stack16", onsubmit:async e=>{ e.preventDefault(); btn.disabled = true; err.textContent = "";
+        const profile = {pendidikan:v("pMajor").trim().toUpperCase()||null, domisili:v("pDom").trim()||null, target_jabatan:v("pJab").trim()||null,
+          exam_date: v("pExam")||null, target_skd: Number(v("pSkd"))||400, target_toefl: Number(v("pToefl"))||550,
+          goals:{toefl:document.getElementById("pgT").checked, penerjemah:document.getElementById("pgP").checked}};
+        try { S.account = await apiCall("/v1/me/profile", {name:v("pName").trim(), profile}); applyProfile(); save(); scheduleAll(); syncAll(); close(); toast("Profil disimpan — rencana disesuaikan"); render(); }
+        catch(e2){ err.textContent = e2.status ? (e2.message || "Periksa isian.") : "Butuh internet untuk menyimpan profil."; btn.disabled = false; } }},
+      h("div",{class:"h", text:"Profil belajar"}),
+      h("p",{class:"small muted", text:"Akun @"+(A.username||"-")+". Profil menentukan formasi, kabar seleksi, sesi latihan dan target yang kamu lihat."}),
+      h("label",{class:"f"}, "Nama panggilan", h("input",{id:"pName", value:A.name||"", maxlength:"60", required:true})),
+      h("label",{class:"f"}, "Jurusan (seperti di ijazah)", h("input",{id:"pMajor", list:"majors2", value:pf.pendidikan||""}), h("datalist",{id:"majors2"}, MAJORS.map(m=>h("option",{value:m})))),
+      h("label",{class:"f"}, "Domisili", h("input",{id:"pDom", value:pf.domisili||""})),
+      h("label",{class:"f"}, "Jabatan yang dilamar (bila sudah memilih)", h("input",{id:"pJab", value:pf.target_jabatan||"", placeholder:"mis. Pranata Hubungan Masyarakat Ahli Pertama"})),
+      h("label",{class:"f"}, "Tanggal ujian SKD (dari kartu ujian)", h("input",{id:"pExam", type:"date", min:"2027-01-01", max:"2027-03-31", value:pf.exam_date||""})),
+      h("div",{class:"g2"}, h("label",{class:"f"}, "Target total SKD", h("input",{id:"pSkd", type:"number", min:"311", max:"550", value:pf.target_skd||400})),
+        h("label",{class:"f"}, "Target TOEFL ITP", h("input",{id:"pToefl", type:"number", min:"310", max:"677", value:pf.target_toefl||550}))),
+      h("div",{class:"small b", text:"Tujuan selain CPNS"}),
+      h("label",{class:"row small"}, h("input",{type:"checkbox", id:"pgT", checked: pf.goals.toefl !== false ? true : null, style:"width:24px;min-height:24px"}), "Tes TOEFL ITP"),
+      h("label",{class:"row small"}, h("input",{type:"checkbox", id:"pgP", checked: pf.goals.penerjemah ? true : null, style:"width:24px;min-height:24px"}), "Sertifikasi penerjemah"),
+      err, btn,
+      h("button",{class:"btn ghost", type:"button", onclick:async()=>{ try { await apiCall("/v1/auth/logout", {}); } catch(e){} S.api = {}; S.account = null; authMode = null; save(); close(); render(); }}, "Keluar dari akun"));
+    return [form];
+  });
+}
 
 /* =================== HARI INI =================== */
 function greet(){ const hr = new Date().getHours(); return hr<11?"Selamat pagi":hr<15?"Selamat siang":hr<18?"Selamat sore":"Selamat malam"; }
@@ -463,7 +554,7 @@ function renderHari(){
   const sub = !inPlan(today()) && idx(today())<0 ? "Rencana dimulai "+dayLong(START) : (isToday ? dayLong(sel) : dayLong(sel)+" · bukan hari ini");
   const remindOn = CAP && S.notif.on && perm==="granted";
   out.push(h("div",{class:"row", style:"align-items:flex-start"},
-    h("div",{class:"stack grow", style:"gap:4px"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text: isToday ? greet()+", "+S.name+"!" : "Rencana "+HARI[sel.getDay()]})),
+    h("div",{class:"stack grow", style:"gap:4px"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text: isToday ? greet()+(S.name ? ", "+S.name : "")+"!" : "Rencana "+HARI[sel.getDay()]})),
     h("button",{class:"bell", onclick:openSettings, "aria-label":"Pengingat & alarm"+(CAP?(remindOn?" (aktif)":" (mati)"):"")}, h("span",{html:svg("bell")}), CAP ? h("span",{class:"on"+(remindOn?"":" off")}) : null)));
   if (!S.registered && planFor(sel) && planFor(sel).period === "S") out.push(h("div",{class:"card stack", style:"padding:16px;border:2px solid var(--cpns)"},
     h("div",{class:"b", text:"Pendaftaran CPNS 2026 sedang dibuka"}),
@@ -658,7 +749,7 @@ function celebrate(date){
 const byDate = arr => arr.slice().sort((a,b)=> a.date.localeCompare(b.date) || a.at-b.at);
 function renderTarget(){
   const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:"Catat hasil setiap selesai tryout atau latihan"}), h("div",{class:"h", text:"Seberapa dekat kamu dengan target"}))];
-  out.push(readinessCard(), skdCard(), toeflCard(), trCard());
+  out.push(...[readinessCard(), skdCard(), GOALS.toefl && toeflCard(), GOALS.penerjemah && trCard()].filter(Boolean));
   out.push(h("p",{class:"small muted", text:"Ambang SKD 2026 dilaporkan sama dengan 2024: TWK 65, TIU 80, TKP 166. Yang maju ke SKB hanya peringkat teratas sebanyak 3× kebutuhan formasi."}));
   return out;
 }
@@ -787,21 +878,35 @@ function renderJalan(){
 
   // exam date: the plan bends around it
   const dateIn = h("input",{type:"date", id:"examDate", value:keyOf(exam), min:"2027-01-01", max:"2027-03-31", "aria-label":"Tanggal ujian SKD", style:"width:auto;flex:none",
-    onchange:e=>{ if (!e.target.value) return; S.examDate = e.target.value; save(); scheduleAll(); toast("Rencana disesuaikan ke "+dayLong(fromKey(e.target.value))); render(); }});
+    onchange:e=>{ if (!e.target.value) return; S.examDate = e.target.value; save(); scheduleAll(); toast("Rencana disesuaikan ke "+dayLong(fromKey(e.target.value)));
+      if (S.account){ const pf = Object.assign({}, S.account.profile||{}, {exam_date:e.target.value}); apiCall("/v1/me/profile", {profile:pf}).then(a=>{ S.account = a; save(); }).catch(()=>{}); }
+      render(); }});
   out.push(h("div",{class:"card stack", style:"padding:16px"},
     h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Tanggal ujian SKD kamu"}),
       h("div",{class:"small muted", text: S.examDate ? "Disimpan dari kartu ujian." : "Sementara 2 Feb 2027 (laporan media). Ganti begitu kartu ujian keluar di SSCASN."})), dateIn)));
 
   // this week
   const wkk = wk(wNow), ph = phases()[phaseOf(wNow)], msDone = !!S.ms[wNow], examSoon = wNow <= examWeek();
-  const rows3 = examSoon ? [["cpns",wkk[0]],["toefl",wkk[1]]] : [["cpns",wkk[0]],["toefl",wkk[1]],["tr",wkk[2]]];
+  const rows3 = (examSoon ? [["cpns",wkk[0]],["toefl",wkk[1]]] : [["cpns",wkk[0]],["toefl",wkk[1]],["tr",wkk[2]]]).filter(([g])=>allowedGroup(g));
   out.push(h("div",{class:"card stack16"},
     h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"small muted", text:"Fokus minggu ini · "+dShort(addDays(START,(wNow-1)*7))+" – "+dShort(addDays(START,(wNow-1)*7+6))}), h("div",{class:"b", text:"Fase "+ph.n}))),
     h("div",{class:"focus3"}, rows3.map(([g,txt])=> h("div",{class:"row", style:"--g:"+GR[g].c}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted b", text:GR[g].name}), h("div",{text:txt}))))),
-    examSoon ? h("p",{class:"small muted", text:"Penerjemah dan TOEFL penuh ditunda sampai setelah SKD supaya waktumu fokus."}) : null,
+    examSoon && (GOALS.toefl || GOALS.penerjemah) ? h("p",{class:"small muted", text:"TOEFL dan penerjemah penuh ditunda sampai setelah SKD supaya waktumu fokus."}) : null,
     h("button",{class:"mile"+(msDone?" done":""), "aria-pressed":msDone?"true":"false", onclick:()=>{ S.ms[wNow] = !msDone; save(); if (!msDone) toast("Langkah penting tercapai ⭐"); render(); }},
       h("span",{class:"tick", html:svg("check")}), h("span",{class:"grow"}, h("div",{class:"small muted b", text:"Langkah penting minggu ini"}), h("div",{class:"b", text:wkk[3]})))));
 
+  // positions that accept the learner's major (from SSCASN, via the database)
+  const pend = S.account && S.account.profile && S.account.profile.pendidikan, FM = REMOTE.formasi;
+  if (pend){
+    const per = FM && FM.pendidikan === pend ? FM.per_jabatan : null;
+    out.push(h("div",{class:"sec-t", text:"Formasi untuk jurusanmu"}));
+    out.push(h("div",{class:"card stack", style:"padding:16px"},
+      h("div",{class:"small muted", text:pend}),
+      per && per.length ? h("div",{class:"stack"}, per.map(x=> h("div",{class:"row"}, h("div",{class:"grow b", text:x.jabatan}), h("span",{class:"pill", text:x.kebutuhan+" kursi"})))) :
+        h("p",{class:"small", text: FM ? "Data formasi untuk jurusan ini belum ada di database kami. Cari langsung di SSCASN dengan filter Nama Pendidikan." : "Tersambung internet sekali untuk memuat formasi."}),
+      S.account.profile.target_jabatan ? h("div",{class:"small b", text:"Jabatan pilihanmu: "+S.account.profile.target_jabatan}) : null,
+      h("a",{class:"link small", href:"https://sscasn.bkn.go.id/daftar-formasi", target:"_blank", rel:"noopener", text:"Cek detail & lokasi di SSCASN ↗"})));
+  }
   // news from the research database (most important first)
   const F = (REMOTE.findings||[]).filter(f=>f.priority==="tinggi");
   out.push(h("div",{class:"row"}, h("div",{class:"sec-t grow", text:"Kabar CPNS terbaru"}), h("span",{class:"small muted", text: REMOTE.at ? "dicek "+agoText(REMOTE.at) : "belum tersambung"})));
@@ -844,6 +949,12 @@ function renderJalan(){
 /* =================== MATERI & DATA =================== */
 function renderLain(){
   const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:"Gratis kecuali buku · ketuk untuk membuka"}), h("div",{class:"h", text:"Materi belajar"}))];
+  if (S.account){ const pf = S.account.profile || {};
+    out.push(h("button",{class:"card row", style:"text-align:left;width:100%;padding:16px", onclick:openProfile},
+      h("span",{class:"bell", style:"box-shadow:none;background:var(--brand-soft);font-weight:700", text:(S.account.name||"?").slice(0,1).toUpperCase()}),
+      h("div",{class:"grow"}, h("div",{class:"b", text:S.account.name+" · @"+S.account.username}),
+        h("div",{class:"small muted", text:[pf.pendidikan, pf.domisili].filter(Boolean).join(" · ") || "Lengkapi profil supaya materi menyesuaikan"})),
+      h("span",{class:"muted", style:"font-size:var(--s3)", text:"›"}))); }
   out.push(h("button",{class:"card row", style:"text-align:left;width:100%;padding:16px", onclick:openSettings},
     h("span",{class:"bell", style:"box-shadow:none;background:var(--brand-soft)", html:svg("bell")}),
     h("div",{class:"grow"}, h("div",{class:"b", text:"Pengingat & alarm"}),
@@ -852,7 +963,7 @@ function renderLain(){
   if (!CAP) out.push(h("a",{class:"banner", href:APK_URL, style:"text-decoration:none;color:inherit"}, h("img",{src:"icon-192.png", alt:""}),
     h("div",{class:"grow"}, h("div",{class:"b", text:"Unduh aplikasi Android"}), h("div",{class:"small muted", text:"Lengkap dengan notifikasi pengingat dan alarm timer."})), h("span",{class:"b", style:"color:var(--brand)", text:"Unduh"})));
   if (!CAP && isIOS && !standalone()) out.push(installBanner(true));
-  RES.forEach(([g,items])=>{
+  RES.filter(([g])=>allowedGroup(g)).forEach(([g,items])=>{
     out.push(h("div",{class:"card res stack", style:"--g:"+GR[g].c},
       h("div",{class:"row"}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"b", text:GR[g].name})),
       h("div",null, items.map(([n,host,url])=> h("a",{href:url, target:"_blank", rel:"noopener"}, h("div",{class:"grow"}, h("div",{class:"b", text:n}), h("div",{class:"small muted", text:host})), h("span",{class:"arrow", text:"↗"}))))));
@@ -870,12 +981,12 @@ function renderLain(){
   return out;
 }
 async function backup(){
-  const json = JSON.stringify({app:"langkah-nanda", v:1, saved:new Date().toISOString(), data:S}, null, 1);
-  const name = "langkah-nanda-cadangan-"+keyOf(today())+".json";
+  const json = JSON.stringify({app:"langkah", v:1, saved:new Date().toISOString(), data:S}, null, 1);
+  const name = "langkah-cadangan-"+(S.account&&S.account.username ? S.account.username+"-" : "")+keyOf(today())+".json";
   if (CAP && P.Filesystem && P.Share){
     try {
       const r = await P.Filesystem.writeFile({path:name, data:json, directory:"CACHE", encoding:"utf8"});
-      await P.Share.share({title:"Cadangan Langkah", text:"Cadangan data Langkah Nanda", files:[r.uri], dialogTitle:"Simpan cadangan ke…"});
+      await P.Share.share({title:"Cadangan Langkah", text:"Cadangan data Langkah", files:[r.uri], dialogTitle:"Simpan cadangan ke…"});
       toast("Pilih Drive, WhatsApp atau Files untuk menyimpan");
     } catch(e){ if (!/cancel/i.test(String(e && (e.message||e)))) toast("Cadangan gagal dibuat"); }
     return;
@@ -887,9 +998,9 @@ async function backup(){
 }
 function restore(f){
   if (!f) return;
-  f.text().then(t=>{ const j = JSON.parse(t); if (!j || j.app!=="langkah-nanda" || !j.data) throw 0;
-    S = Object.assign({name:"Nanda", started:true, days:{}, scores:[], ms:{}}, j.data); S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{}); S.api = S.api||{}; S.outbox = S.outbox||[]; save(); scheduleAll(); syncAll(); toast("Data dipulihkan ✓"); render(); })
-   .catch(()=> toast("File ini bukan cadangan Langkah Nanda"));
+  f.text().then(t=>{ const j = JSON.parse(t); if (!j || !/^langkah(-nanda)?$/.test(j.app) || !j.data) throw 0;
+    S = Object.assign({name:"", started:true, days:{}, scores:[], ms:{}, account:null}, j.data); applyProfile(); S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{}); S.api = S.api||{}; S.outbox = S.outbox||[]; save(); scheduleAll(); syncAll(); toast("Data dipulihkan ✓"); render(); })
+   .catch(()=> toast("File ini bukan cadangan Langkah"));
 }
 
 /* =================== INSTALL =================== */
@@ -922,15 +1033,14 @@ async function apiCall(path, body, opts){
   try {
     const r = await fetch(API_BASE+path, {method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal});
     const data = await r.json().catch(()=>null);
-    if (r.status === 401 && S.api.token && !(opts&&opts.anon)){ S.api = {}; save(); }
-    if (!r.ok) throw Object.assign(new Error((data && data.detail && JSON.stringify(data.detail)) || ("HTTP "+r.status)), {status:r.status});
+    if (r.status === 401 && S.api.token && !(opts&&opts.anon)){ S.api = {}; S.account = null; save(); }
+    if (!r.ok) throw Object.assign(new Error(data && typeof data.detail === "string" ? data.detail : (r.status === 422 ? "Periksa kembali isianmu." : "Server sedang bermasalah ("+r.status+").")), {status:r.status});
     return data;
   } finally { clearTimeout(timer); }
 }
 async function ensureLearner(){
   if (S.api.token) return true;
-  try { const r = await apiCall("/v1/learners", {name: S.name || "Pelajar"}, {anon:true}); S.api = {token:r.token, id:r.id}; save(); return true; }
-  catch(e){ return false; }
+  return false;   // accounts are created by signing up or activating; never anonymously
 }
 function queueMock(s){
   S.outbox.push({kind:"mock", body:{taken_on:s.date, provider:"Dicatat di Langkah", twk:s.twk, tiu:s.tiu, tkp:s.tkp}, at:s.at}); save();
@@ -947,7 +1057,10 @@ function syncAll(){
       try { await apiCall("/v1/me/mocks", item.body); S.outbox.shift(); save(); }
       catch(e){ if (e.status === 422){ S.outbox.shift(); save(); continue; } break; }
     }
-    const jobs = [apiCall("/v1/findings").then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d)];
+    const pend = S.account && S.account.profile && S.account.profile.pendidikan;
+    const jobs = [apiCall("/v1/findings"+(pend ? "?pendidikan="+encodeURIComponent(pend) : "")).then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d)];
+    if (pend) jobs.push(apiCall("/v1/formasi?limit=60&pendidikan="+encodeURIComponent(pend)).then(d=>REMOTE.formasi=d));
+    if (S.api.token) jobs.push(apiCall("/v1/me").then(d=>{ S.account = d; applyProfile(); save(); }));
     if (S.api.token) jobs.push(apiCall("/v1/me/readiness").then(d=>REMOTE.readiness=d), apiCall("/v1/me/mastery").then(d=>REMOTE.mastery=d));
     const res = await Promise.allSettled(jobs);
     if (res.some(r=>r.status==="fulfilled")){ REMOTE.at = Date.now(); saveRemote(); }
@@ -1051,7 +1164,7 @@ function readinessCard(){
 const CAP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const P = CAP ? (window.Capacitor.Plugins || {}) : {};
 const LN = P.LocalNotifications, APP = P.App;
-const REPO = "yaumalatsal/monitoring-daily", APK_URL = "https://github.com/"+REPO+"/releases/latest/download/Langkah-Nanda.apk";
+const REPO = "yaumalatsal/monitoring-daily", APK_URL = "https://github.com/"+REPO+"/releases/latest/download/Langkah.apk";
 const TIMER_ID = 9000, TEST_ID = 9500, NICON = {smallIcon:"ic_stat_langkah", iconColor:"#1D4ED8"};
 let perm = CAP ? "prompt" : "none", exact = "granted", appVersion = "", newVer = null, schedCount = 0, schedChain = Promise.resolve();
 const atTime = (date, hhmm) => { const [hh,mm] = String(hhmm||"00:00").split(":").map(Number); return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh||0, mm||0); };
@@ -1137,7 +1250,7 @@ function openSettings(){
     if (!CAP) return [h("div",{class:"h", text:"Pengingat & alarm"}),
       h("p",{class:"muted", text:"Notifikasi pengingat dan alarm timer bekerja di aplikasi Android Langkah, bahkan saat aplikasi ditutup."}),
       h("a",{class:"btn", href:APK_URL, style:"text-decoration:none"}, "Unduh aplikasi Android"),
-      h("p",{class:"small muted", text:"Setelah terunduh, buka file Langkah-Nanda.apk lalu izinkan pemasangan dari browser bila diminta."}),
+      h("p",{class:"small muted", text:"Setelah terunduh, buka file Langkah.apk lalu izinkan pemasangan dari browser bila diminta."}),
       h("button",{class:"btn ghost", onclick:close}, "Tutup")];
     const reopen = () => { close(); openSettings(); };
     const sw = (on, label, fn) => h("button",{class:"sw", role:"switch", "aria-checked":on?"true":"false", "aria-label":label, onclick:fn});
@@ -1176,7 +1289,7 @@ function openSettings(){
 
 /* =================== FRAME =================== */
 function render(){
-  if (!S.started){ renderOnboarding(); return; }
+  if (!S.started || !S.account || !S.api.token){ renderAuth(); return; }
   document.getElementById("tabs").hidden = false;
   if (tab!=="hari") document.getElementById("cta").hidden = true;
   const y = window.scrollY;
@@ -1193,8 +1306,9 @@ document.querySelectorAll("nav.tabs button").forEach(b=> b.addEventListener("cli
 // day changes while the app stays open
 let lastDay = keyOf(today());
 setInterval(()=>{ const k = keyOf(today()); if (k!==lastDay){ lastDay = k; if (inPlan(today())) sel = today(); render(); } }, 60000);
+applyProfile();
 boot();
-if (S.started) syncAll();
+if (S.started && S.account) syncAll();
 nativeInit();
 if (!CAP && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

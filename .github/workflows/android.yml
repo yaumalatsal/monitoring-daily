@@ -75,15 +75,16 @@ jobs:
           echo "build-tools: $BT"
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEYSTORE_PASSWORD --out Langkah-Nanda.apk "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify --print-certs Langkah-Nanda.apk | head -3
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEYSTORE_PASSWORD --out Langkah.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs Langkah.apk | head -3
+          cp Langkah.apk Langkah-Nanda.apk   # app versions up to 1.0.3 download this name
           rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" Langkah-Nanda.apk \
-            --title "Langkah $VERSION" \
-            --notes "Unduh **Langkah-Nanda.apk** di bawah, buka di HP Android, lalu pasang. Versi baru bisa dipasang langsung di atas versi lama; data tetap aman." \
+          gh release create "v$VERSION" Langkah.apk Langkah-Nanda.apk \
+            --title "Langkah CPNS $VERSION" \
+            --notes "Unduh **Langkah.apk** di bawah, buka di HP Android, lalu pasang. Versi baru bisa dipasang langsung di atas versi lama; data tetap aman." \
             --latest

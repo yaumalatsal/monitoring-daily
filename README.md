@@ -1,12 +1,12 @@
-# Langkah Nanda
+# Langkah CPNS
 
-Aplikasi harian untuk rencana 20 minggu menuju CPNS, TOEFL ITP dan sertifikasi penerjemah, plus jadwal olahraga.
+Aplikasi belajar harian menuju SKD CPNS 2026, dengan akun per orang: profil (jurusan, tujuan, target, tanggal ujian) menentukan rencana, formasi, kabar seleksi dan target yang ditampilkan. Bank soal, progres dan temuan riset ada di https://monitor.yaumalatsal.com.
 
 ## Pasang di HP Android
 
-Unduh APK terbaru: https://github.com/yaumalatsal/monitoring-daily/releases/latest/download/Langkah-Nanda.apk
+Unduh APK terbaru: https://github.com/yaumalatsal/monitoring-daily/releases/latest/download/Langkah.apk
 
-Buka file itu di HP, izinkan pemasangan dari browser bila diminta, lalu buka **Langkah**. Aplikasi Android punya:
+Buka file itu di HP, izinkan pemasangan dari browser bila diminta, lalu buka **Langkah CPNS**. Masuk dengan akun, buat akun baru, atau aktifkan akun yang sudah disiapkan dengan kode aktivasi. Aplikasi Android punya:
 
 - pengingat olahraga pagi, mulai belajar, dan pengingat rantai malam (jam bisa diatur);
 - alarm saat timer sesi belajar habis, walau layar mati;
