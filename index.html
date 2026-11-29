@@ -216,10 +216,14 @@ details[open] summary::after{transform:rotate(-135deg)}
 (function(){
 "use strict";
 /* =================== PLAN =================== */
-const START = new Date(2026,10,30), WEEKS = 20, TOEFL_WEEK = 10, DAYS = WEEKS*7;
+const START = new Date(2026,10,30), WEEKS = 20, DAYS = WEEKS*7;
 const GOAL = {skd:400, toefl:550, kpj:350, salah:0.5, sport:4};
 const AMBANG = {twk:65, tiu:80, tkp:166}, MAX = {twk:150, tiu:175, tkp:225};
-const TOEFL_DATE = new Date(2027,1,6), CPNS_GUESS = new Date(2027,1,15);
+// SKD runs Jan-Mar 2027 (KemenPANRB, 25 Nov 2026). Until the exam card shows the real date, 2 Feb 2027 (media report) is the default.
+const EXAM_DEFAULT = "2027-02-02";
+const EXAM = () => { try { return fromKey(S.examDate || EXAM_DEFAULT); } catch(e){ return fromKey(EXAM_DEFAULT); } };
+const examWeek = () => Math.min(WEEKS-1, Math.max(2, weekOf(EXAM())));
+const TOEFL_DATE_FN = () => addDays(EXAM(), 9*7);   // TOEFL ITP moves to after SKD
 const HARI = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"], HR = ["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 const BL = BULAN.map(b=>b.slice(0,3));
@@ -232,31 +236,44 @@ const GR = {
   eval:{name:"Evaluasi", c:"var(--eval)", ic:"notebook"},
   sport:{name:"Olahraga", c:"var(--sport)", ic:"run"}
 };
-const grOf = code => /^(TWK|TIU|TKP|SKD)/.test(code)?"cpns": code.startsWith("TF")?"toefl": code.startsWith("TR")?"tr": code==="OLAH"?"sport":"eval";
+const grOf = code => /^(TWK|TIU|TKP|SKD)/.test(code)?"cpns": (code.startsWith("TF")||code==="ENG")?"toefl": code.startsWith("TR")?"tr": code==="OLAH"?"sport":"eval";
 
+// Sessions with a code here open the in-app practice screen, drawing verified questions from the API.
+const PRACTICE = {
+ "TIU-H": {topic:"TIU.NUM.HITUNG", n:15},
+ "TIU-1": {topic:"TIU.NUM.CERITA", n:10},
+ "TIU-2": {topic:"TIU.NUM.DERET", n:10},
+ "TIU-L": {topic:"TIU.VERBAL", n:8},
+ "TIU-K": {topic:"TIU.NUM.KUANT", n:10},
+ "TWK-2": {section:"TWK", n:15},
+ "SKD-2": {n:40}
+};
+
+// Periods: S = sprint to SKD, U = exam week, L = after SKD (TOEFL, translation, SKB).
 // [olahraga menit, [ [kode, judul, menit] ... ]]
 const T = {
- "A|Senin":[30,[["TIU-1","Hitung cepat: pecahan & persen",30],["TF-1","Grammar TOEFL (Structure)",30],["TF-6","15 kosakata baru di Anki",15]]],
- "A|Selasa":[0,[["TWK-1","Baca & ringkas materi TWK",30],["TF-3","Listening + menirukan audio",30],["TR-1","Terjemah berita Inggris → Indonesia",30]]],
- "A|Rabu":[30,[["TIU-2","Deret angka, logika & gambar",30],["TF-5","Reading: 2 bacaan berwaktu",30],["TF-6","15 kosakata baru di Anki",15]]],
- "A|Kamis":[0,[["TKP-1","Soal TKP + alasan jawaban terbaik",30],["TF-2","Cari kesalahan grammar",30],["TR-2","Terjemah teks Indonesia → Inggris",30]]],
- "A|Jumat":[30,[["UM-1","Ulas soal yang salah minggu ini",30],["TWK-2","15 soal TWK pakai waktu",30]]],
- "A|Sabtu-Ganjil":[30,[["SKD-1","Tryout SKD lengkap",100]]],
- "A|Sabtu-Genap":[0,[["TF-7","Simulasi TOEFL lengkap",115]]],
- "A|Minggu":[30,[["UM-1","Bahas hasil tryout kemarin",30],["UM-2","Siapkan minggu depan",15]]],
- "B|Senin":[30,[["TIU-1","Hitung cepat + soal cerita",30],["TKP-1","Soal TKP + alasan jawaban terbaik",30],["TF-6","Jaga kosakata (Anki)",15]]],
- "B|Selasa":[0,[["TWK-1","Materi TWK yang masih lemah",30],["TR-1","Terjemah artikel Inggris → Indonesia",30],["TIU-3","Logika & soal urutan",30]]],
- "B|Rabu":[30,[["SKD-2","Mini tryout 50 soal",45],["UM-1","Bahas mini tryout",30]]],
- "B|Kamis":[0,[["TKP-1","Soal TKP + alasan jawaban terbaik",30],["TR-2","Terjemah teks Indonesia → Inggris",30],["TR-3","Glosarium & cek ejaan",30]]],
- "B|Jumat":[30,[["TIU-4","Soal gambar & padanan kata",30],["TWK-3","Hafalan TWK di Anki",30]]],
- "B|Sabtu-Ganjil":[30,[["SKD-1","Tryout SKD lengkap",100]]],
- "B|Sabtu-Genap":[30,[["TR-5","Simulasi tes penerjemah",90]]],
- "B|Minggu":[30,[["UM-1","Bahas tryout / simulasi",30],["UM-2","Siapkan minggu depan",15]]]
+ "S|Senin":[30,[["TIU-H","Hitung cepat (bank soal)",20],["TWK-2","Soal pasal UUD 1945 (bank soal)",20],["TKP-1","TKP: 20 soal tryout + alasan",30]]],
+ "S|Selasa":[0,[["TIU-2","Deret angka (bank soal)",20],["TWK-1","Materi TWK: baca & ringkas",30],["TIU-L","Silogisme (bank soal)",15],["ENG","Jaga bahasa Inggris",15]]],
+ "S|Rabu":[30,[["SKD-2","Mini latihan 40 soal TWK + TIU",40],["UM-1","Bahas soal yang salah",20]]],
+ "S|Kamis":[0,[["TIU-1","Soal cerita (bank soal)",20],["TIU-K","Perbandingan kuantitatif (bank soal)",15],["TKP-1","TKP: 20 soal tryout + alasan",30],["ENG","Jaga bahasa Inggris",15]]],
+ "S|Jumat":[30,[["TWK-2","Soal pasal UUD 1945 (bank soal)",20],["UM-1","Ulas soal salah minggu ini",30]]],
+ "S|Sabtu":[30,[["SKD-1","Tryout SKD lengkap (110 soal)",100]]],
+ "S|Minggu":[30,[["UM-1","Bahas tryout kemarin",30],["UM-2","Siapkan minggu depan",15]]],
+ "U|Hari":[0,[["TWK-2","Soal pasal UUD, ringan",15],["TIU-H","Hitung cepat, ringan",15],["TKP-0","Baca ulang prinsip BerAKHLAK",10]]],
+ "U|Ujian":[0,[["SKD-UJIAN","Ujian SKD — bawa KTP & kartu ujian",100]]],
+ "L|Senin":[30,[["SKB-1","Materi SKB jabatanmu (bila lolos SKD)",30],["TF-1","Grammar TOEFL (Structure)",30],["TF-6","15 kosakata baru di Anki",15]]],
+ "L|Selasa":[0,[["TWK-1","Baca & ringkas materi TWK",30],["TF-3","Listening + menirukan audio",30],["TR-1","Terjemah berita Inggris → Indonesia",30]]],
+ "L|Rabu":[30,[["TIU-2","Deret angka, logika & gambar",30],["TF-5","Reading: 2 bacaan berwaktu",30],["TF-6","15 kosakata baru di Anki",15]]],
+ "L|Kamis":[0,[["SKB-1","Materi SKB jabatanmu (bila lolos SKD)",30],["TF-2","Cari kesalahan grammar",30],["TR-2","Terjemah teks Indonesia → Inggris",30]]],
+ "L|Jumat":[30,[["UM-1","Ulas soal yang salah minggu ini",30],["TR-3","Glosarium & cek ejaan",30]]],
+ "L|Sabtu-Ganjil":[30,[["TR-5","Simulasi tes penerjemah",90]]],
+ "L|Sabtu-Genap":[0,[["TF-7","Simulasi TOEFL lengkap",115]]],
+ "L|Minggu":[30,[["UM-1","Bahas hasil latihan kemarin",30],["UM-2","Siapkan minggu depan",15]]]
 };
 // how-to: [langkah, tanda berhasil]
 const HOW = {
  "TWK-1":["Pilih 1 topik: satu sila, satu bab UUD 1945, NKRI atau Bhinneka Tunggal Ika. Baca, lalu tulis 3–5 poin penting dengan kata-katamu sendiri. Tutup dengan membuat 2 soal sendiri.","Kamu bisa menjelaskannya tanpa melihat catatan."],
- "TWK-2":["Kerjakan 15 soal dalam 14 menit — kecepatan yang sama dengan ujian asli (kurang dari 1 menit per soal). Catat semua yang salah.","Minimal 11 dari 15 benar."],
+ "TWK-2":["15 soal pasal UUD 1945 dari bank soal Langkah, sekitar 55 detik per soal seperti ujian asli. Setiap kunci jawaban sudah dicek kata per kata ke naskah UUD. Setelah selesai, baca penjelasan dan kutipan pasalnya.","Minimal 11 dari 15 benar."],
  "TWK-3":["Buka Anki, ulang kartu hari ini: isi pasal, tanggal penting, tokoh, dan lembaga negara.","Sebagian besar kartu bisa kamu jawab langsung."],
  "TIU-1":["20 soal dalam 10 menit, tanpa kalkulator: pecahan, persen, perbandingan, kecepatan. Hafalkan pasangan umum seperti 1/8 = 12,5%.","17 dari 20 benar, rata-rata setengah menit per soal."],
  "TIU-2":["Deret angka: cek selisih dulu, lalu selisih bertingkat, lalu kali/bagi. Logika: gambar lingkaran Venn. Soal gambar: cari satu aturan (putar, cermin, jumlah sisi) lalu coret pilihan yang salah.","8 dari 10 benar."],
@@ -264,7 +281,14 @@ const HOW = {
  "TIU-4":["10 soal gambar (8 menit) lalu 20 soal padanan kata, sinonim, antonim (8 menit).","Tiga perempat soal benar."],
  "TKP-1":["20 soal dalam 15 menit. Setelahnya, untuk tiap soal tulis kenapa jawaban terbaik itu terbaik: melayani, profesional, mau bekerja sama, berinisiatif, tidak menyalahkan orang lain. Semua ini ada di nilai ASN BerAKHLAK.","Rata-rata jawabanmu bernilai 4 dari 5."],
  "SKD-1":["Kondisikan seperti ujian: 110 soal, 100 menit, HP jauh, tanpa jeda. Lewati soal yang makan lebih dari 1½ menit dan kembali di akhir. Setelah selesai, catat hasilnya di tab Target.","Lolos ketiga batas nilai dan total di atas 400."],
- "SKD-2":["50 soal campuran dalam 45 menit.","Selesai tepat waktu."],
+ "SKD-2":["40 soal campuran TWK dan TIU dari bank soal, sekitar 37 menit. TKP tidak ada di bank karena kunci resminya tidak dipublikasikan; latih TKP lewat tryout.","Minimal 30 dari 40 benar, selesai tepat waktu."],
+ "TIU-H":["Soal hitung cepat dari bank soal: pecahan, desimal, persen. Tanpa kalkulator, kerjakan di kertas. Hafalkan pasangan umum seperti 0,125 = 1/8.","13 dari 15 benar."],
+ "TIU-L":["Soal silogisme dari bank soal. Gambar lingkaran Venn atau tulis bentuknya (jika P maka Q). Hati-hati dengan kesimpulan yang membalik kalimat.","7 dari 8 benar."],
+ "TIU-K":["Perbandingan kuantitatif: hitung nilai P dan Q dulu, baru pilih hubungannya. Ingat: x% dari y selalu sama dengan y% dari x.","9 dari 10 benar."],
+ "ENG":["15 menit saja supaya bahasa Inggris tetap hangat sampai TOEFL setelah SKD: ulang kartu Anki atau dengarkan 1 audio VOA/BBC.","Rutin, tidak perlu berat."],
+ "TKP-0":["Baca ulang 7 nilai BerAKHLAK dan cara menilai pilihan TKP (tab Materi). Jangan belajar materi baru menjelang ujian.","Kamu bisa menyebutkan ketujuh nilai tanpa melihat."],
+ "SKD-UJIAN":["Datang 60 menit sebelum sesi. Bawa KTP asli dan kartu ujian dari SSCASN. Kerjakan bagian terkuat dulu, lewati soal lebih dari 1½ menit, dan isi semua jawaban TKP. Setelah selesai, catat nilaimu di tab Target.","Kamu sudah berlatih untuk ini. Tenang dan fokus."],
+ "SKB-1":["Bila lolos SKD: pelajari materi SKB sesuai jabatan yang kamu lamar (lihat pengumuman instansi). Bila belum lolos: pakai slot ini untuk TOEFL.","Tahu kisi-kisi SKB jabatanmu."],
  "TF-1":["Pelajari 1 materi grammar dari buku Longman (10 menit), lalu kerjakan 15 soal dalam 9 menit dan bahas.","13 dari 15 benar."],
  "TF-2":["25 soal mencari bagian kalimat yang salah. Tulis jenis kesalahannya: kata kerja, bentuk kata, kesejajaran, kata depan.","20 dari 25 benar."],
  "TF-3":["20 menit soal listening. Lalu 10 menit menirukan: putar audio 1 menit dari VOA atau BBC, ulangi kalimat demi kalimat.","4 dari 5 soal percakapan pendek benar."],
@@ -279,35 +303,40 @@ const HOW = {
  "UM-2":["Buka tab Perjalanan, baca fokus minggu depan, lalu tulis 3 prioritas di catatan hari ini.","Kamu tahu apa yang dikerjakan Senin besok."],
  "OLAH":["Jadwalnya dulu — menu latihannya akan dibahas nanti. Yang penting tubuh bergerak 30 menit.","4 kali seminggu."]
 };
-const PHASES = [
- {n:"Fondasi", w:[1,4], d:"Kenali posisi awal dan bangun kebiasaan."},
- {n:"Penguatan", w:[5,10], d:"Latihan terarah, ditutup tes TOEFL resmi."},
- {n:"Simulasi", w:[11,16], d:"Tryout rutin dan portofolio terjemahan."},
- {n:"Siap daftar", w:[17,20], d:"Daftar CPNS & tes penerjemah begitu dibuka."}
+// Phases follow the learner's SKD date (S.examDate).
+function phases(){
+  const ew = examWeek();
+  return [
+    {n:"Sprint SKD", w:[1, ew-1], d:"Bank soal tiap hari, tryout penuh tiap Sabtu."},
+    {n:"Minggu ujian", w:[ew, ew], d:"Latihan ringan, tidur cukup, lalu ujian SKD."},
+    {n:"Lanjut: TOEFL, penerjemah & SKB", w:[ew+1, WEEKS], d:"Kembali ke TOEFL ITP dan terjemahan; siapkan SKB bila lolos."}
+  ];
+}
+const ENG_KEEP = "Cukup 15 menit sehari supaya tetap hangat.", TR_LATER = "Ditunda sampai setelah SKD.";
+const SPRINT = [
+ ["Tryout diagnostik hari Sabtu; mulai bank soal TIU dan pasal UUD.", "Daftar CPNS di SSCASN (pilih 1 formasi)"],
+ ["Hitung cepat & persen; Pembukaan dan pasal kunci UUD 1945.", "Pantau hasil seleksi administrasi di SSCASN"],
+ ["Deret & silogisme; lembaga negara; kenali 7 nilai BerAKHLAK.", "Cek pengumuman administrasi & masa sanggah"],
+ ["Tryout + perbaiki 2 topik terlemah (libur akhir tahun).", "Total tryout naik dari tryout pertama"],
+ ["Perbandingan kuantitatif & soal cerita; nasionalisme dan bela negara.", "TIU lolos ambang (80) di tryout"],
+ ["TKP intensif: 45 soal per sesi dari tryout bernilai 1–5.", "TKP lolos ambang (166) di tryout"],
+ ["Tryout dua kali seminggu (Rabu ringkas, Sabtu penuh).", "Cetak kartu ujian begitu tersedia di SSCASN"],
+ ["Latihan di jam yang sama dengan jadwal ujianmu.", "Lolos ketiga ambang di 3 tryout berturut-turut"]
 ];
-// [CPNS, TOEFL, Penerjemah, langkah penting]
-const WK = [
- ["Tryout diagnostik tanpa belajar dulu, lalu pelajari Pancasila.","Tes diagnostik lengkap; pasang Anki.","Terjemahkan 300 kata sebagai patokan awal.","Catat 3 skor awalmu di tab Target"],
- ["Dasar hitungan TIU; Pembukaan & pasal kunci UUD 1945.","Grammar dasar; listening percakapan pendek.","Belajar kesepadanan makna, KBBI dan EYD.","Belajar minimal 5 hari minggu ini"],
- ["Deret & logika; lembaga negara; kenali nilai BerAKHLAK.","Grammar lanjutan; kesesuaian subjek–kata kerja.","3 berita Antara: terjemahkan lalu bandingkan.","Siapkan NIK & KK untuk akun SSCASN"],
- ["Tryout kedua; tandai 2 topik terlemah.","Simulasi TOEFL pertama.","Terjemahan Indonesia → Inggris pertama.","Libur akhir tahun: santai, jangan dipaksa"],
- ["Logika & soal gambar; wawasan kebangsaan.","Kesejajaran & bentuk kata; ide pokok bacaan.","Teks pendidikan; mulai glosarium.","Daftar tes TOEFL ITP resmi"],
- ["Soal campuran berwaktu; sejarah & bela negara.","Listening percakapan dan kuliah panjang.","Teks hukum atau surat resmi ringan.","Ulas soal salah setiap pekan"],
- ["Integritas & nasionalisme; tryout ketiga.","Arti kata dari konteks; menyimpulkan bacaan.","Teks bisnis / ekonomi.","TIU sudah melewati batas lolos"],
- ["Jaga kecepatan hitung & TKP.","Minggu TOEFL intensif: simulasi ketiga.","Artikel sains populer.","Simulasi TOEFL di atas 520"],
- ["Tryout keempat.","Simulasi keempat; latih tahan fokus 2 jam.","Rapikan glosarium.","Simulasi TOEFL di atas 530 + siapkan KTP"],
- ["Ringan saja: TKP & hafalan.","Latihan ringan, tidur cukup — tes TOEFL resmi.","Ringan saja.","Ikut tes TOEFL ITP resmi"],
- ["Mini tryout Rabu + tryout Sabtu.","Cukup jaga kosakata.","Simulasi tes penerjemah 90 menit.","Catat skor TOEFL resmi"],
- ["Topik TWK terlemah; TKP konsisten.","Jaga kosakata.","Kumpulkan 5 terjemahan terbaik.","Cek jadwal tes HPI di hpi.or.id"],
- ["Tryout; lihat waktu per bagian.","Jaga kosakata.","Kecepatan 300 kata per jam.","Pantau pengumuman SSCASN"],
- ["Lolos batas di 3 tryout berturut-turut.","Jaga kosakata.","Simulasi 90 menit.","Pilih instansi & formasi bila sudah dibuka"],
- ["Total tryout di atas 400.","Jaga kosakata.","Simulasi penuh 3 jam sekali.","Pindai semua dokumen"],
- ["Perbaiki pola salah TKP.","Jaga kosakata.","Pelajari terjemahan profesional.","Lihat lagi kemajuan 16 minggu"],
- ["Tryout + materi tes bidang (SKB).","Jaga kosakata.","2 latihan seminggu.","Daftar CPNS di SSCASN bila sudah dibuka"],
- ["Tryout + SKB.","Jaga kosakata.","Daftar tes HPI bila sudah dibuka.","Simpan bukti pendaftaran"],
- ["Tryout + SKB.","Jaga kosakata.","Simulasi 90 menit.","Dua tryout terakhir di atas 400"],
- ["Tryout terakhir & ulasan.","Jaga kosakata.","Rapikan portofolio.","Rayakan, lalu susun langkah berikutnya"]
+const AFTER = [
+ ["Cek hasil SKD; bila lolos, pelajari kisi-kisi SKB jabatanmu.", "Tes diagnostik TOEFL; pasang Anki.", "Terjemahkan 300 kata sebagai patokan.", "Catat hasil SKD dan skor awal TOEFL"],
+ ["Materi SKB jabatan.", "Grammar dasar & listening percakapan.", "Kesepadanan makna, KBBI dan EYD.", "Daftar tes TOEFL ITP resmi (IIEF / kampus terdekat)"],
+ ["Materi SKB jabatan.", "Written expression & reading.", "Teks pendidikan; mulai glosarium.", "Cek jadwal tes HPI di hpi.or.id"],
+ ["Ikuti jadwal SKB dan pengumuman instansi.", "Simulasi TOEFL tiap dua minggu.", "Simulasi tes penerjemah 90 menit.", "Simulasi TOEFL di atas 530"]
 ];
+// [CPNS, TOEFL, Penerjemah, langkah penting] for week w
+function wk(w){
+  const ew = examWeek();
+  if (w < ew){ const r = SPRINT[Math.min(w-1, SPRINT.length-1)]; return [r[0], ENG_KEEP, TR_LATER, r[1]]; }
+  if (w === ew) return ["Latihan ringan; cek lokasi CAT; tidur cukup.", "Istirahat.", "Istirahat.", "Ujian SKD — bawa KTP & kartu ujian"];
+  if (w === WEEKS) return ["Lihat hasil seleksi dan susun langkah berikutnya.", "Rangkum skor TOEFL.", "Rapikan portofolio terjemahan.", "Evaluasi besar & rencana berikutnya"];
+  return AFTER[Math.min(w-ew-1, AFTER.length-1)];
+}
 const RES = [
  ["cpns",[["SSCASN — pendaftaran resmi","sscasn.bkn.go.id","https://sscasn.bkn.go.id"],["BKN — pengumuman & simulasi ujian","bkn.go.id","https://www.bkn.go.id"],["KemenPANRB — aturan & nilai BerAKHLAK","menpan.go.id","https://menpan.go.id"],["Naskah UUD 1945","mkri.id","https://www.mkri.id"],["Buku Pancasila & Sejarah SMA gratis","buku.kemdikbud.go.id","https://buku.kemdikbud.go.id"],["Khan Academy — dasar hitungan","khanacademy.org","https://www.khanacademy.org"]]],
  ["toefl",[["Contoh soal resmi TOEFL ITP","ets.org","https://www.ets.org/toefl/itp"],["IIEF — daftar tes TOEFL ITP resmi","iief.or.id","https://www.iief.or.id"],["VOA Learning English — audio + teks","learningenglish.voanews.com","https://learningenglish.voanews.com"],["BBC Learning English","bbc.co.uk/learningenglish","https://www.bbc.co.uk/learningenglish"],["Anki — aplikasi kartu hafalan","apps.ankiweb.net","https://apps.ankiweb.net"],["Purdue OWL — grammar","owl.purdue.edu","https://owl.purdue.edu"]]],
@@ -347,12 +376,14 @@ function until(date){
 const kali = n => n===1?"1 kali":n+" kali";
 function planFor(d){
   if (!inPlan(d)) return null;
-  const w = weekOf(d), per = w<=TOEFL_WEEK?"A":"B";
-  let h = HARI[d.getDay()]; if (h==="Sabtu") h = w%2 ? "Sabtu-Ganjil" : "Sabtu-Genap";
+  const w = weekOf(d), ew = examWeek(), per = w < ew ? "S" : w === ew ? "U" : "L";
+  let h = HARI[d.getDay()];
+  if (per === "U") h = keyOf(d) === keyOf(EXAM()) ? "Ujian" : "Hari";
+  else if (per === "L" && h === "Sabtu") h = w%2 ? "Sabtu-Ganjil" : "Sabtu-Genap";
   const t = T[per+"|"+h];
-  return {week:w, sport:t[0], sessions:t[1], total:t[1].reduce((a,s)=>a+s[2],0)};
+  return {week:w, period:per, sport:t[0], sessions:t[1], total:t[1].reduce((a,s)=>a+s[2],0)};
 }
-const phaseOf = w => PHASES.findIndex(p => w>=p.w[0] && w<=p.w[1]);
+const phaseOf = w => phases().findIndex(p => w>=p.w[0] && w<=p.w[1]);
 
 /* =================== STORAGE (on this phone) =================== */
 const KEY = "langkah-nanda";
@@ -409,15 +440,15 @@ function renderOnboarding(){
   $app.replaceChildren(h("div",{class:"onb"},
     h("img",{src:"icon-192.png", alt:"", width:"72", height:"72", style:"border-radius:20px"}),
     h("div",{class:"stack"}, h("div",{class:"big", style:"font-family:var(--f)", text:"Halo, Nanda 👋"}),
-      h("p",{class:"muted", text:"Satu sampai dua jam sehari, 20 minggu, tiga tujuan. Aplikasi ini cukup kamu buka tiap pagi dan malam — sisanya dihitung otomatis."})),
+      h("p",{class:"muted", text:"Satu sampai dua jam sehari. Pendaftaran CPNS sudah dibuka dan SKD berlangsung Januari–Maret 2027, jadi kita fokus SKD dulu, lalu TOEFL dan penerjemah."})),
     h("div",{class:"stack"},
       goalRow("cpns","Lolos SKD CPNS","Total skor di atas 400 dari 550"),
-      goalRow("toefl","TOEFL ITP resmi","Skor 550 sebelum pendaftaran CPNS"),
+      goalRow("toefl","TOEFL ITP resmi","Skor 550, tes setelah SKD"),
       goalRow("tr","Siap tes penerjemah HPI","± 350 kata per jam, arti tetap tepat"),
       goalRow("sport","Tetap bugar","Olahraga 4 kali seminggu")),
     h("p",{class:"small muted", text:startTxt+". Semua data tersimpan di HP ini."}),
     CAP ? h("p",{class:"small muted", text:"Setelah ini HP akan minta izin notifikasi — izinkan supaya pengingat olahraga, belajar dan alarm timer bisa berbunyi."}) : null,
-    h("button",{class:"btn", onclick:async()=>{ S.started = true; save(); boot(); if (CAP && LN){ await askPerms(); await scheduleAll(); render(); } }}, "Ayo mulai")
+    h("button",{class:"btn", onclick:async()=>{ S.started = true; save(); boot(); syncAll(); if (CAP && LN){ await askPerms(); await scheduleAll(); render(); } }}, "Ayo mulai")
   ));
 }
 function goalRow(g,t,s){ return h("div",{class:"goalrow", style:"--g:"+GR[g].c}, h("div",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"b", text:t}), h("div",{class:"small muted", text:s}))); }
@@ -434,12 +465,17 @@ function renderHari(){
   out.push(h("div",{class:"row", style:"align-items:flex-start"},
     h("div",{class:"stack grow", style:"gap:4px"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text: isToday ? greet()+", "+S.name+"!" : "Rencana "+HARI[sel.getDay()]})),
     h("button",{class:"bell", onclick:openSettings, "aria-label":"Pengingat & alarm"+(CAP?(remindOn?" (aktif)":" (mati)"):"")}, h("span",{html:svg("bell")}), CAP ? h("span",{class:"on"+(remindOn?"":" off")}) : null)));
+  if (!S.registered && planFor(sel) && planFor(sel).period === "S") out.push(h("div",{class:"card stack", style:"padding:16px;border:2px solid var(--cpns)"},
+    h("div",{class:"b", text:"Pendaftaran CPNS 2026 sedang dibuka"}),
+    h("div",{class:"small muted", text:"Daftar di SSCASN dan pilih 1 formasi. Jangan menunggu hari terakhir — batas waktu tampil per instansi."}),
+    h("div",{class:"g2"}, h("a",{class:"btn", href:"https://sscasn.bkn.go.id", target:"_blank", rel:"noopener", style:"text-decoration:none"}, "Buka SSCASN"),
+      h("button",{class:"btn ghost", onclick:()=>{ S.registered = true; S.ms[1] = true; save(); scheduleAll(); toast("Mantap! Satu langkah besar ✓"); render(); }}, "Sudah daftar ✓"))));
   if (newVer) out.push(h("div",{class:"update"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Versi baru "+newVer+" tersedia"}), h("div",{class:"small", text:"Unduh lalu pasang di atas aplikasi ini. Datamu tetap aman."})),
     h("a",{class:"btn", style:"width:auto;padding:12px 16px;text-decoration:none", href:APK_URL, target:"_blank", rel:"noopener"}, "Unduh")));
   if (!CAP && /android/i.test(navigator.userAgent)) out.push(h("a",{class:"banner", href:APK_URL, style:"text-decoration:none;color:inherit"}, h("img",{src:"icon-192.png", alt:""}),
     h("div",{class:"grow"}, h("div",{class:"b", text:"Pasang aplikasi Android"}), h("div",{class:"small muted", text:"Dengan pengingat harian dan alarm timer."})), h("span",{class:"b", style:"color:var(--brand)", text:"Unduh"})));
   else if (deferredInstall && !standalone()) out.push(installBanner());
-  if (!p){ out.push(h("div",{class:"card", text:"Hari ini di luar 20 minggu rencana."})); return out; }
+  if (!p){ out.push(h("div",{class:"card", text:"Hari ini di luar rencana."})); return out; }
 
   // hero ring
   const done = d.done.length, n = p.sessions.length, mDone = minutesDone(sel), left = p.total - mDone;
@@ -470,7 +506,7 @@ function renderHari(){
     strip.append(h("button",{class:cls.join(" "), role:"tab", "aria-selected": keyOf(dd)===k?"true":"false", "aria-label":dayLong(dd), onclick:()=>{ sel = dd; render(); }},
       h("span",{class:"n", text:HR[dd.getDay()]}), h("span",{class:"dot", text:dd.getDate()})));
   }
-  out.push(h("div",{class:"stack"}, h("div",{class:"row"}, h("div",{class:"sec-t grow", text:"Minggu ke-"+p.week+" · "+PHASES[phaseOf(p.week)].n}),
+  out.push(h("div",{class:"stack"}, h("div",{class:"row"}, h("div",{class:"sec-t grow", text:"Minggu ke-"+p.week+" · "+phases()[phaseOf(p.week)].n}),
       weekOf(sel)>1 ? h("button",{class:"link small", onclick:()=>{ sel = addDays(sel,-7); render(); }, text:"‹ minggu lalu"}) : null,
       weekOf(sel)<WEEKS ? h("button",{class:"link small", onclick:()=>{ sel = addDays(sel,7); render(); }, text:"berikut ›"}) : null),
     strip));
@@ -487,7 +523,7 @@ function renderHari(){
   p.sessions.forEach((s,i)=>{
     const g = grOf(s[0]), isDone = d.done.includes(i);
     out.push(taskBtn({g, title:s[1], sub:GR[g].name+" · "+dur(s[2]), done:isDone,
-      onTick:()=>toggle(k,i), onOpen:()=>openHow(s[0], s[1], s[2], ()=>startFocus(k,i))}));
+      onTick:()=>toggle(k,i), onOpen:()=>openHow(s[0], s[1], s[2], ()=>startSession(k,i))}));
   });
 
   // feeling
@@ -505,7 +541,7 @@ function renderHari(){
   const cta = document.getElementById("cta"), ctaIn = document.getElementById("ctaIn");
   if (next>=0 && isToday){
     const s = p.sessions[next];
-    ctaIn.replaceChildren(h("button",{class:"btn", onclick:()=>startFocus(k,next)}, h("span",{html:svg("play")}), h("span",{class:"grow", text:"Mulai: "+s[1]}), h("span",{class:"small", text:dur(s[2])})));
+    ctaIn.replaceChildren(h("button",{class:"btn", onclick:()=>startSession(k,next)}, h("span",{html:svg("play")}), h("span",{class:"grow", text:"Mulai: "+s[1]}), h("span",{class:"small", text:dur(s[2])})));
     cta.hidden = false;
   } else cta.hidden = true;
   return out;
@@ -546,7 +582,7 @@ function openHow(code, title, min, start){
     h("div",{class:"row", style:"--g:"+GR[g].c}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted", text:GR[g].name+" · "+dur(min)}), h("div",{class:"h", text:title}))),
     h("div",{class:"stack"}, h("div",{class:"sec-t", text:"Caranya"}), h("p",{text:hw[0]})),
     h("div",{class:"live"}, h("div",{class:"small muted b", text:"Tanda berhasil"}), h("div",{text:hw[1]})),
-    start ? h("button",{class:"btn", onclick:()=>{ close(); start(); }}, h("span",{html:svg("play")}), "Mulai timer "+dur(min)) : null,
+    start ? h("button",{class:"btn", onclick:()=>{ close(); start(); }}, h("span",{html:svg("play")}), PRACTICE[code] ? "Mulai latihan bank soal" : "Mulai timer "+dur(min)) : null,
     h("button",{class:"btn ghost", onclick:close}, "Tutup")
   ]);
 }
@@ -622,8 +658,8 @@ function celebrate(date){
 const byDate = arr => arr.slice().sort((a,b)=> a.date.localeCompare(b.date) || a.at-b.at);
 function renderTarget(){
   const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:"Catat hasil setiap selesai tryout atau latihan"}), h("div",{class:"h", text:"Seberapa dekat kamu dengan target"}))];
-  out.push(skdCard(), toeflCard(), trCard());
-  out.push(h("p",{class:"small muted", text:"Batas lolos SKD memakai aturan 2024 (TWK 65, TIU 80, TKP 166). Jadwal CPNS 2027 belum diumumkan resmi — pantau sscasn.bkn.go.id."}));
+  out.push(readinessCard(), skdCard(), toeflCard(), trCard());
+  out.push(h("p",{class:"small muted", text:"Ambang SKD 2026 dilaporkan sama dengan 2024: TWK 65, TIU 80, TKP 166. Yang maju ke SKB hanya peringkat teratas sebanyak 3× kebutuhan formasi."}));
   return out;
 }
 function goalShell(g, title, body, kind, hist){
@@ -662,7 +698,7 @@ function skdCard(){
 function toeflCard(){
   const L = byDate(S.scores.filter(s=>s.type==="toefl")), last = L[L.length-1], official = L.filter(s=>s.kind==="Resmi").pop();
   const body = [];
-  body.push(h("div",{class:"chips"}, h("span",{class:"chip", text: official ? "Tes resmi selesai ✓" : "Tes resmi: "+until(TOEFL_DATE)+" ("+dShort(TOEFL_DATE)+")"})));
+  body.push(h("div",{class:"chips"}, h("span",{class:"chip", text: official ? "Tes resmi selesai ✓" : "Tes resmi: setelah SKD, sekitar "+dShort(TOEFL_DATE_FN())})));
   if (!last) body.push(h("p",{class:"muted", text:"Belum ada hasil. Simulasi pertama dijadwalkan Sabtu kedua — dari situ kita tahu seberapa jauh dari 550."}));
   else {
     const gap = GOAL.toefl - last.score, prev = L[L.length-2];
@@ -708,8 +744,8 @@ function openScore(kind){
   if (kind==="skd"){
     title = "Hasil tryout SKD";
     fields = [h("div",{class:"g3"}, num("a","TWK","dari 150",150), num("b","TIU","dari 175",175), num("c","TKP","dari 225",225)),
-      h("p",{class:"small muted", text:"Isi nilai per bagian yang muncul di akhir tryout."})];
-    read = () => { const v = ["a","b","c"].map(id=>document.getElementById(id).value); if (v.some(x=>x==="")) return null; const [twk,tiu,tkp]=v.map(Number); return {twk,tiu,tkp}; };
+      h("p",{class:"small muted", text:"Isi nilai per bagian di akhir tryout. TWK dan TIU selalu kelipatan 5; TKP antara 45 dan 225."})];
+    read = () => { const v = ["a","b","c"].map(id=>document.getElementById(id).value); if (v.some(x=>x==="")) return null; const [twk,tiu,tkp]=v.map(Number); if (twk%5 || tiu%5 || tkp<45 || twk>150 || tiu>175 || tkp>225) return null; return {twk,tiu,tkp}; };
     preview = s => { const tot = s.twk+s.tiu+s.tkp, miss = ["twk","tiu","tkp"].filter(k=>s[k]<AMBANG[k]);
       return ["Total "+tot+" dari 550", miss.length ? "Belum lolos di "+miss.map(k=>k.toUpperCase()+" (kurang "+(AMBANG[k]-s[k])+")").join(", ") : "Ketiga bagian lolos batas ✓" ]; };
   } else if (kind==="toefl"){
@@ -732,9 +768,10 @@ function openScore(kind){
   }
   sheet(close => {
     const save1 = h("button",{class:"btn", type:"submit"}, "Simpan");
-    const form = h("form",{class:"stack16", onsubmit:e=>{ e.preventDefault(); const s = read(); if (!s){ toast("Lengkapi dulu semua angkanya"); return; }
-        s.type = kind; s.date = dateIn.value || keyOf(today()); s.at = Date.now(); S.scores.push(s); save(); close(); toast("Tersimpan ✓"); render(); },
-      oninput:()=>{ const s = read(); live.replaceChildren(...(s ? preview(s).map((t,i)=>h("div",{class:i?"small muted":"b", text:t})) : [h("div",{class:"small muted", text:"Hasilnya akan langsung diterjemahkan ke sini."})])); }},
+    const form = h("form",{class:"stack16", onsubmit:e=>{ e.preventDefault(); const s = read(); if (!s){ toast(kind==="skd" ? "Periksa angkanya: TWK & TIU kelipatan 5, TKP 45–225" : "Lengkapi dulu semua angkanya"); return; }
+        s.type = kind; s.date = dateIn.value || keyOf(today()); s.at = Date.now(); S.scores.push(s); save(); if (kind==="skd") queueMock(s); close(); toast(kind==="skd" ? "Tersimpan ✓ dan dikirim ke server" : "Tersimpan ✓"); render(); },
+      oninput:()=>{ const s = read(); const filled = [...form.querySelectorAll('input[type=number]')].every(x=>x.value!=="");
+        live.replaceChildren(...(s ? preview(s).map((t,i)=>h("div",{class:i?"small muted":"b", text:t})) : [h("div",{class:"small muted", text: filled && kind==="skd" ? "Angka belum valid: TWK dan TIU selalu kelipatan 5, TKP antara 45 dan 225." : "Hasilnya akan langsung diterjemahkan ke sini."})])); }},
       h("div",{class:"h", text:title}), h("label",{class:"f"},"Tanggal", dateIn), ...fields, live, save1, h("button",{class:"btn ghost", type:"button", onclick:close}, "Batal"));
     live.append(h("div",{class:"small muted", text:"Hasilnya akan langsung diterjemahkan ke sini."}));
     return [form];
@@ -743,41 +780,62 @@ function openScore(kind){
 
 /* =================== PERJALANAN =================== */
 function renderJalan(){
-  const t = today(), wNow = Math.min(WEEKS, Math.max(1, weekOf(t))), started = idx(t)>=0;
-  const doneWeeks = started ? wNow-1 : 0, pct = Math.round(doneWeeks/WEEKS*100);
+  const t = today(), wNow = Math.min(WEEKS, Math.max(1, weekOf(t))), started = idx(t)>=0, exam = EXAM();
+  const daysToExam = Math.round((exam - t)/86400000);
   const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text: started ? "Minggu ke-"+wNow+" dari "+WEEKS : "Dimulai "+until(START)}),
-    h("div",{class:"h", text: started ? (WEEKS-wNow===0 ? "Minggu terakhir — kamu hampir sampai!" : "Tinggal "+(WEEKS-wNow)+" minggu lagi") : "20 minggu menuju 2027"}))];
+    h("div",{class:"h", text: daysToExam > 0 ? "Ujian SKD "+until(exam) : daysToExam === 0 ? "Hari ini ujian SKD — semangat!" : "SKD sudah lewat — lanjut ke TOEFL & SKB"}))];
+
+  // exam date: the plan bends around it
+  const dateIn = h("input",{type:"date", id:"examDate", value:keyOf(exam), min:"2027-01-01", max:"2027-03-31", "aria-label":"Tanggal ujian SKD", style:"width:auto;flex:none",
+    onchange:e=>{ if (!e.target.value) return; S.examDate = e.target.value; save(); scheduleAll(); toast("Rencana disesuaikan ke "+dayLong(fromKey(e.target.value))); render(); }});
+  out.push(h("div",{class:"card stack", style:"padding:16px"},
+    h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Tanggal ujian SKD kamu"}),
+      h("div",{class:"small muted", text: S.examDate ? "Disimpan dari kartu ujian." : "Sementara 2 Feb 2027 (laporan media). Ganti begitu kartu ujian keluar di SSCASN."})), dateIn)));
+
   // this week
-  const wk = WK[wNow-1], ph = PHASES[phaseOf(wNow)], msDone = !!S.ms[wNow];
+  const wkk = wk(wNow), ph = phases()[phaseOf(wNow)], msDone = !!S.ms[wNow], examSoon = wNow <= examWeek();
+  const rows3 = examSoon ? [["cpns",wkk[0]],["toefl",wkk[1]]] : [["cpns",wkk[0]],["toefl",wkk[1]],["tr",wkk[2]]];
   out.push(h("div",{class:"card stack16"},
-    h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"small muted", text:"Fokus minggu ini · "+dShort(addDays(START,(wNow-1)*7))+" – "+dShort(addDays(START,(wNow-1)*7+6))}), h("div",{class:"b", text:"Fase "+ph.n})),
-      h("span",{class:"pill", text:pct+"% jalan"})),
-    h("div",{class:"focus3"},
-      ["cpns","toefl","tr"].map((g,i)=> h("div",{class:"row", style:"--g:"+GR[g].c}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted b", text:GR[g].name}), h("div",{text:wk[i]}))))),
+    h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"small muted", text:"Fokus minggu ini · "+dShort(addDays(START,(wNow-1)*7))+" – "+dShort(addDays(START,(wNow-1)*7+6))}), h("div",{class:"b", text:"Fase "+ph.n}))),
+    h("div",{class:"focus3"}, rows3.map(([g,txt])=> h("div",{class:"row", style:"--g:"+GR[g].c}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted b", text:GR[g].name}), h("div",{text:txt}))))),
+    examSoon ? h("p",{class:"small muted", text:"Penerjemah dan TOEFL penuh ditunda sampai setelah SKD supaya waktumu fokus."}) : null,
     h("button",{class:"mile"+(msDone?" done":""), "aria-pressed":msDone?"true":"false", onclick:()=>{ S.ms[wNow] = !msDone; save(); if (!msDone) toast("Langkah penting tercapai ⭐"); render(); }},
-      h("span",{class:"tick", html:svg("check")}), h("span",{class:"grow"}, h("div",{class:"small muted b", text:"Langkah penting minggu ini"}), h("div",{class:"b", text:wk[3]})))));
-  // key dates
-  const dates = [
-    [addDays(START,4*7), "Daftar tes TOEFL ITP resmi", "Cari jadwal di IIEF / pusat bahasa kampus terdekat"],
-    [TOEFL_DATE, "Tes TOEFL ITP resmi", "Perkiraan; ganti sesuai jadwal yang kamu pilih"],
-    [CPNS_GUESS, "Perkiraan pendaftaran CPNS", "Belum resmi — tunggu pengumuman SSCASN"],
-    [addDays(START,11*7), "Cek jadwal tes penerjemah HPI", "Pantau hpi.or.id"],
-    [addDays(START,DAYS-1), "Akhir rencana 20 minggu", "Saatnya evaluasi besar"]
-  ];
+      h("span",{class:"tick", html:svg("check")}), h("span",{class:"grow"}, h("div",{class:"small muted b", text:"Langkah penting minggu ini"}), h("div",{class:"b", text:wkk[3]})))));
+
+  // news from the research database (most important first)
+  const F = (REMOTE.findings||[]).filter(f=>f.priority==="tinggi");
+  out.push(h("div",{class:"row"}, h("div",{class:"sec-t grow", text:"Kabar CPNS terbaru"}), h("span",{class:"small muted", text: REMOTE.at ? "dicek "+agoText(REMOTE.at) : "belum tersambung"})));
+  if (!F.length) out.push(h("div",{class:"card small muted", text:"Sambungkan internet sekali untuk memuat temuan riset dari monitor.yaumalatsal.com."}));
+  F.forEach(f=> out.push(h("details",{class:"card", style:"padding:16px"},
+    h("summary",null, h("div",{class:"grow"}, h("span",{class:"chip "+(f.status==="terkonfirmasi"?"ok":"no"), text:f.status==="terkonfirmasi"?"Resmi":"Perlu dicek"}), h("div",{class:"b", style:"margin-top:6px", text:f.title}))),
+    h("p",{class:"small", style:"margin-top:8px", text:f.detail}),
+    h("p",{class:"small b", style:"margin-top:8px", text:"Artinya: "+f.impact}),
+    f.action ? h("p",{class:"small", style:"margin-top:4px", text:"Langkah: "+f.action}) : null,
+    h("div",{class:"small muted", style:"margin-top:8px"}, "Sumber: ", ...(f.sources||[]).map(src=> src.url && String(src.url).startsWith("https://") ? h("a",{href:src.url, target:"_blank", rel:"noopener", style:"color:var(--brand);margin-right:8px", text:src.title}) : h("span",{style:"margin-right:8px", text:src.title}))))));
+  if (REMOTE.findings) out.push(h("a",{class:"link small", href:API_BASE+"/", target:"_blank", rel:"noopener", text:"Semua temuan & jadwal di monitor.yaumalatsal.com ↗"}));
+
+  // key dates: official schedule from the database + this plan
+  const dates = [];
+  (REMOTE.schedule||[]).filter(e=>e.status==="resmi" || /ditutup/.test(e.stage)).forEach(e=> dates.push([fromKey(e.start_date), e.stage, (e.status==="resmi"?"Resmi":"Perkiraan media")+(e.notes?" · "+e.notes:"")]));
+  dates.push([exam, "Ujian SKD kamu", S.examDate ? "Dari kartu ujian" : "Perkiraan — ganti di atas"]);
+  dates.push([TOEFL_DATE_FN(), "Target tes TOEFL ITP resmi", "Sesudah SKD; ganti sesuai jadwal yang kamu pilih"]);
+  dates.sort((x,y)=>x[0]-y[0]);
   out.push(h("div",{class:"sec-t", text:"Tanggal penting"}));
   out.push(h("div",{class:"card dates"}, dates.map(([d,t1,t2])=> h("div",{class:"r"}, h("div",{class:"cal"}, h("div",{class:"m", text:BL[d.getMonth()]}), h("div",{class:"d", text:d.getDate()})),
     h("div",{class:"grow"}, h("div",{class:"b", text:t1}), h("div",{class:"small muted", text:until(d)+" · "+t2}))))));
+
   // timeline
   out.push(h("div",{class:"sec-t", text:"Seluruh perjalanan"}));
   const tl = h("div",{class:"tl"});
-  PHASES.forEach((p,pi)=>{
+  phases().forEach((p)=>{
     const state = !started ? "" : wNow>p.w[1] ? "done" : wNow>=p.w[0] ? "now" : "";
     const weeks = []; for (let w=p.w[0]; w<=p.w[1]; w++) weeks.push(h("div",{class:"stack", style:"gap:4px;padding:12px 0;border-top:1px solid var(--line)"},
       h("div",{class:"row"}, h("span",{class:"b grow", text:"Minggu "+w+(w===wNow&&started?" · sekarang":"")}), S.ms[w] ? h("span",{class:"chip ok", text:"⭐ tercapai"}) : null),
       h("div",{class:"small muted", text:dShort(addDays(START,(w-1)*7))+" – "+dShort(addDays(START,(w-1)*7+6))}),
-      h("div",{class:"small", text:"⭐ "+WK[w-1][3]})));
+      h("div",{class:"small", text:"⭐ "+wk(w)[3]})));
+    const range = p.w[0]===p.w[1] ? "Minggu "+p.w[0] : "Minggu "+p.w[0]+"–"+p.w[1];
     tl.append(h("div",{class:"ph "+state}, h("span",{class:"pd"}),
-      h("details",{open: state==="now" ? true : null}, h("summary",null, h("div",null, h("div",{class:"b", text:p.n+(state==="done"?" ✓":"")}), h("div",{class:"small muted", text:"Minggu "+p.w[0]+"–"+p.w[1]+" · "+p.d}))), ...weeks)));
+      h("details",{open: state==="now" ? true : null}, h("summary",null, h("div",null, h("div",{class:"b", text:p.n+(state==="done"?" ✓":"")}), h("div",{class:"small muted", text:range+" · "+p.d}))), ...weeks)));
   });
   out.push(tl);
   return out;
@@ -806,7 +864,7 @@ function renderLain(){
   const file = h("input",{type:"file", accept:"application/json,.json", hidden:true, onchange:e=>restore(e.target.files[0])});
   const nDays = Object.values(S.days).filter(d=>d.done.length||d.sport).length;
   out.push(h("div",{class:"card stack16"},
-    h("p",{class:"small muted", text:"Semua catatan ("+nDays+" hari, "+S.scores.length+" hasil tes) hanya tersimpan di HP ini. Simpan cadangan sesekali — misalnya tiap Minggu malam — supaya aman kalau ganti HP."}),
+    h("p",{class:"small muted", text:"Centang dan catatan harian ("+nDays+" hari) tersimpan di HP ini. Hasil latihan bank soal dan tryout SKD juga tercatat di monitor.yaumalatsal.com"+(S.api.id ? " (akun belajar #"+S.api.id+")" : " begitu tersambung internet")+". Simpan cadangan sesekali supaya aman kalau ganti HP — file cadangan juga menyimpan akun belajarmu."}),
     h("button",{class:"btn soft", onclick:backup}, "Simpan cadangan ke file"),
     h("button",{class:"btn ghost", onclick:()=>file.click()}, "Pulihkan dari file cadangan"), file));
   return out;
@@ -830,7 +888,7 @@ async function backup(){
 function restore(f){
   if (!f) return;
   f.text().then(t=>{ const j = JSON.parse(t); if (!j || j.app!=="langkah-nanda" || !j.data) throw 0;
-    S = Object.assign({name:"Nanda", started:true, days:{}, scores:[], ms:{}}, j.data); S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{}); save(); scheduleAll(); toast("Data dipulihkan ✓"); render(); })
+    S = Object.assign({name:"Nanda", started:true, days:{}, scores:[], ms:{}}, j.data); S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{}); S.api = S.api||{}; S.outbox = S.outbox||[]; save(); scheduleAll(); syncAll(); toast("Data dipulihkan ✓"); render(); })
    .catch(()=> toast("File ini bukan cadangan Langkah Nanda"));
 }
 
@@ -846,6 +904,146 @@ function installBanner(always){
   if (!always) return null;
   return h("div",{class:"banner"}, h("img",{src:"icon-192.png", alt:""}), h("div",{class:"grow"}, h("div",{class:"b", text:"Pasang di layar utama"}),
     h("div",{class:"small muted", text: isIOS ? "Di Safari: ketuk tombol Bagikan, lalu \"Tambahkan ke Layar Utama\"." : "Di Chrome: ketuk ⋮ lalu \"Instal aplikasi\" atau \"Tambahkan ke layar utama\"."})));
+}
+
+/* =================== SERVER: monitor.yaumalatsal.com =================== */
+// Question bank, research findings and progress live on the server; the app keeps a copy for offline use.
+const API_BASE = "https://monitor.yaumalatsal.com";
+let REMOTE = {findings:null, schedule:null, readiness:null, mastery:null, at:null};
+try { REMOTE = Object.assign(REMOTE, JSON.parse(localStorage.getItem(KEY+"-remote")||"{}")); } catch(e){}
+S.api = S.api || {};          // {token, id}
+S.outbox = S.outbox || [];    // tryouts waiting to be sent
+function saveRemote(){ try { localStorage.setItem(KEY+"-remote", JSON.stringify(REMOTE)); } catch(e){} }
+function agoText(t){ const m = Math.round((Date.now()-t)/60000); return m<2 ? "baru saja" : m<60 ? m+" menit lalu" : m<1440 ? Math.round(m/60)+" jam lalu" : Math.round(m/1440)+" hari lalu"; }
+async function apiCall(path, body, opts){
+  const ctl = new AbortController(), timer = setTimeout(()=>ctl.abort(), (opts&&opts.timeout)||12000);
+  const headers = {"Content-Type":"application/json"};
+  if (S.api.token && !(opts&&opts.anon)) headers.Authorization = "Bearer "+S.api.token;
+  try {
+    const r = await fetch(API_BASE+path, {method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal});
+    const data = await r.json().catch(()=>null);
+    if (r.status === 401 && S.api.token && !(opts&&opts.anon)){ S.api = {}; save(); }
+    if (!r.ok) throw Object.assign(new Error((data && data.detail && JSON.stringify(data.detail)) || ("HTTP "+r.status)), {status:r.status});
+    return data;
+  } finally { clearTimeout(timer); }
+}
+async function ensureLearner(){
+  if (S.api.token) return true;
+  try { const r = await apiCall("/v1/learners", {name: S.name || "Pelajar"}, {anon:true}); S.api = {token:r.token, id:r.id}; save(); return true; }
+  catch(e){ return false; }
+}
+function queueMock(s){
+  S.outbox.push({kind:"mock", body:{taken_on:s.date, provider:"Dicatat di Langkah", twk:s.twk, tiu:s.tiu, tkp:s.tkp}, at:s.at}); save();
+  syncAll();
+}
+let syncing = null;
+function syncAll(){
+  if (syncing) return syncing;
+  syncing = (async ()=>{
+    if (!navigator.onLine) return;
+    const okAcc = await ensureLearner();
+    if (okAcc) while (S.outbox.length){
+      const item = S.outbox[0];
+      try { await apiCall("/v1/me/mocks", item.body); S.outbox.shift(); save(); }
+      catch(e){ if (e.status === 422){ S.outbox.shift(); save(); continue; } break; }
+    }
+    const jobs = [apiCall("/v1/findings").then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d)];
+    if (S.api.token) jobs.push(apiCall("/v1/me/readiness").then(d=>REMOTE.readiness=d), apiCall("/v1/me/mastery").then(d=>REMOTE.mastery=d));
+    const res = await Promise.allSettled(jobs);
+    if (res.some(r=>r.status==="fulfilled")){ REMOTE.at = Date.now(); saveRemote(); }
+  })().catch(()=>{}).finally(()=>{ syncing = null; if (S.started && !document.getElementById("practice") && !$layer.firstChild) render(); });
+  return syncing;
+}
+window.addEventListener("online", ()=>syncAll());
+
+/* ---------- practice screen (verified questions from the bank) ---------- */
+function startSession(k, i){
+  const p = planFor(fromKey(k)), code = p && p.sessions[i] ? p.sessions[i][0] : null;
+  if (code && PRACTICE[code]) openPractice({k, i, code, title:p.sessions[i][1]}); else startFocus(k, i);
+}
+function openPracticeTopic(topic, title){ openPractice({code:null, title: title || "Latihan topik", cfg:{topic, n:10}}); }
+async function openPractice(ctx){
+  const cfg = ctx.cfg || PRACTICE[ctx.code], g = ctx.code ? grOf(ctx.code) : "cpns";
+  const box = h("div",{class:"focus", id:"practice", role:"dialog", "aria-modal":"true", "aria-label":"Latihan soal", style:"--g:"+GR[g].c});
+  const close = ()=>{ box.remove(); render(); };
+  const head = (sub)=> h("div",{class:"row"}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text:ctx.title})),
+    h("button",{class:"del", onclick:close, "aria-label":"Tutup latihan"}, "Tutup"));
+  document.body.append(box);
+  box.replaceChildren(head("Memuat soal…"), h("div",{class:"live", text:"Mengambil soal terverifikasi dari bank soal…"}));
+  let qs;
+  try {
+    const qp = new URLSearchParams({n:String(cfg.n)}); if (cfg.topic) qp.set("topic", cfg.topic); if (cfg.section) qp.set("section", cfg.section);
+    qs = (await apiCall("/v1/practice?"+qp.toString())).questions;
+    if (!qs.length) throw new Error("kosong");
+  } catch(e){
+    box.replaceChildren(head("Bank soal belum bisa dimuat"),
+      h("div",{class:"live"}, h("div",{class:"b", text:"Butuh internet untuk mengambil soal."}), h("div",{class:"small muted", text:"Coba lagi saat tersambung, atau kerjakan dari buku/aplikasi tryout dengan timer."})),
+      h("div",{class:"stack", style:"margin-top:auto"},
+        h("button",{class:"btn", onclick:()=>{ box.remove(); openPractice(ctx); }}, "Coba lagi"),
+        ctx.k ? h("button",{class:"btn ghost", onclick:()=>{ box.remove(); startFocus(ctx.k, ctx.i); }}, "Pakai timer saja") : null));
+    return;
+  }
+  const answers = qs.map(q=>({id:q.id, chosen:null, seconds:0}));
+  let cur = 0, shownAt = Date.now();
+  const t0 = Date.now(), clock = h("span",{class:"small muted"});
+  const tick = setInterval(()=>{ if (!document.body.contains(box)) return clearInterval(tick); const s = Math.round((Date.now()-t0)/1000); clock.textContent = pad(Math.floor(s/60))+":"+pad(s%60)+" · target "+Math.round(qs.length*55/60)+" menit"; }, 1000);
+  const step = (skip)=>{ const a = answers[cur]; if (skip) a.chosen = null; a.seconds += Math.round((Date.now()-shownAt)/1000); if (cur < qs.length-1){ cur++; shownAt = Date.now(); show(); } else submit(); };
+  function show(){
+    const q = qs[cur], a = answers[cur];
+    box.replaceChildren(
+      head("Soal "+(cur+1)+" dari "+qs.length),
+      h("div",{class:"meter", html:'<i style="width:'+Math.round(cur/qs.length*100)+'%"></i>'}), clock,
+      h("div",{class:"how"}, h("div",{style:"white-space:pre-wrap", text:q.stem})),
+      h("div",{class:"stack"}, q.options.map(o=> h("button",{class:"task"+(a.chosen===o.key?" done":""), style:"--g:var(--brand);text-align:left", "aria-pressed":a.chosen===o.key?"true":"false",
+        onclick:()=>{ a.chosen = o.key; show(); }}, h("span",{class:"ico", style:"width:40px;height:40px;border-radius:12px", text:o.key}), h("span",{class:"grow t", style:"text-decoration:none;color:var(--ink)", text:o.text})))),
+      h("div",{class:"stack", style:"margin-top:auto"},
+        h("button",{class:"btn", disabled: a.chosen ? null : true, style: a.chosen ? "" : "opacity:.5", onclick:()=>step(false)}, cur < qs.length-1 ? "Lanjut" : "Selesai & lihat hasil"),
+        h("button",{class:"btn ghost", onclick:()=>step(true)}, "Lewati")));
+    box.scrollTop = 0;
+  }
+  async function submit(){
+    clearInterval(tick);
+    box.replaceChildren(head("Menilai…"), h("div",{class:"live", text:"Mencocokkan jawabanmu dengan kunci terverifikasi…"}));
+    await ensureLearner();
+    let r;
+    try { r = await apiCall("/v1/practice/check", {answers}); }
+    catch(e){
+      box.replaceChildren(head("Gagal menilai"), h("div",{class:"live", text:"Koneksi terputus saat menilai. Jawabanmu belum hilang — coba kirim lagi."}),
+        h("button",{class:"btn", style:"margin-top:auto", onclick:submit}, "Kirim lagi")); return;
+    }
+    const pct = r.persen, mins = Math.round((Date.now()-t0)/60000);
+    const msg = pct>=85 ? "Mantap, kamu menguasai topik ini." : pct>=70 ? "Bagus. Pelajari penjelasan soal yang salah." : "Topik ini perlu diulang. Baca penjelasannya pelan-pelan.";
+    const byId = Object.fromEntries(qs.map(q=>[q.id,q]));
+    box.replaceChildren(
+      head("Hasil latihan"),
+      h("div",{class:"card hero-card stack"}, h("div",{class:"big", text:r.benar+" dari "+r.dari}), h("div",{text:"benar ("+pct+"%) dalam "+dur(Math.max(1,mins))}), h("div",{class:"small", text:msg+(r.tercatat?" Tercatat di progresmu.":"")})),
+      h("div",{class:"sec-t", text:"Pembahasan"}),
+      ...r.results.filter(x=>!x.error).map((x,n)=>{ const q = byId[x.id], mine = answers.find(a=>a.id===x.id).chosen, opt = k=> (q.options.find(o=>o.key===k)||{}).text;
+        return h("details",{class:"card", style:"padding:16px", open: !x.correct ? true : null},
+          h("summary",null, h("div",{class:"grow"}, h("span",{class:"chip "+(x.correct?"ok":"no"), text:x.correct?"Benar":"Salah"}), h("div",{class:"small", style:"margin-top:6px", text:(n+1)+". "+q.stem}))),
+          !x.correct ? h("p",{class:"small", style:"margin-top:8px", text:"Jawabanmu: "+(mine ? mine+". "+opt(mine) : "dilewati")}) : null,
+          h("p",{class:"small b", style:"margin-top:6px", text:"Kunci: "+x.answer_key+". "+opt(x.answer_key)}),
+          h("p",{class:"small", style:"margin-top:6px", text:x.explanation}),
+          h("p",{class:"small muted", style:"margin-top:6px", text: x.verification==="kutipan_dicek_otomatis" ? "Kutipan dicek ke naskah UUD 1945." : x.verification==="dihitung_otomatis" ? "Kunci dihitung dan diperiksa ulang otomatis." : "Bentuk penalaran sah."})); }),
+      h("button",{class:"btn", style:"margin-top:8px", onclick:()=>{ box.remove(); if (ctx.k!=null && !day(ctx.k).done.includes(ctx.i)) toggle(ctx.k, ctx.i); else render(); syncAll(); }}, ctx.k!=null ? "Selesai, centang sesi ini" : "Selesai"));
+    box.scrollTop = 0;
+  }
+  show();
+}
+
+function readinessCard(){
+  const R = REMOTE.readiness, M = (REMOTE.mastery||[]).filter(m=>m.answered>=3).slice(0,4);
+  const kids = [h("div",{class:"top"}, h("span",{class:"ico", html:svg("landmark")}), h("div",{class:"grow"}, h("div",{class:"small muted", text:"Dihitung di server dari tryout & latihanmu"}), h("div",{class:"b", text:"Kesiapan SKD"})))];
+  kids.push(h("p",{text: R && R.ringkasan ? R.ringkasan : "Belum ada data. Catat tryout SKD di bawah dan kerjakan latihan bank soal — kesiapanmu dihitung otomatis."}));
+  if (R && R.data) kids.push(h("div",{class:"meter", html:'<i style="width:'+R.data.pass_rate_pct+'%;background:'+(R.data.pass_rate_pct>=80?'var(--good)':'var(--sun)')+'"></i><span class="mk" style="left:80%"></span>'}),
+    h("div",{class:"small muted", text:"Garis = target 80% (8 dari 10 tryout terakhir lolos ketiga ambang). "+(R.catatan||"")}));
+  if (M.length){
+    kids.push(h("div",{class:"small b", text:"Topik yang paling perlu dilatih:"}));
+    M.forEach(m=> kids.push(h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"b", text:m.name}), h("div",{class:"small muted", text:m.pct+"% benar dari "+m.answered+" soal"})),
+      h("button",{class:"btn soft", style:"width:auto;padding:8px 16px;min-height:44px", onclick:()=>openPracticeTopic(m.topic_code, m.name)}, "Latih"))));
+  }
+  if (S.outbox.length) kids.push(h("div",{class:"small muted", text:S.outbox.length+" tryout menunggu dikirim saat ada internet."}));
+  return h("div",{class:"card goal", style:"--g:var(--cpns)"}, ...kids);
 }
 
 /* =================== ANDROID: notifications, alarms, back button =================== */
@@ -879,7 +1077,7 @@ async function doSchedule(){
   for (let i=0;i<14;i++){
     const d = addDays(today(), i), p = planFor(d); if (!p) continue;
     const dd = S.days[keyOf(d)] || {done:[], sport:false}, n = idx(d);
-    if (d.getDay()===1) push(5000+p.week, atTime(d,"06:30"), "Minggu ke-"+p.week+" dimulai ⭐", "Langkah penting minggu ini: "+WK[p.week-1][3]+".");
+    if (d.getDay()===1) push(5000+p.week, atTime(d,"06:30"), "Minggu ke-"+p.week+" dimulai ⭐", "Langkah penting minggu ini: "+wk(p.week)[3]+".");
     if (p.sport && !dd.sport) push(1000+n, atTime(d,S.notif.sport), "Waktunya olahraga 🏃", "30 menit saja. Badan segar, belajar nanti malam lebih fokus.");
     const left = p.sessions.filter((s,j)=>!(dd.done||[]).includes(j));
     if (left.length){
@@ -888,8 +1086,9 @@ async function doSchedule(){
     }
     if (S.notif.weekly && d.getDay()===0) push(4000+p.week, atTime(d,"20:30"), "Simpan cadangan & intip minggu depan 💾", "Tab Materi → Simpan cadangan. Lalu lihat fokus minggu ke-"+Math.min(WEEKS,p.week+1)+" di tab Perjalanan.");
   }
-  push(6001, atTime(addDays(TOEFL_DATE,-1),"19:00"), "Besok tes TOEFL ITP ✍️", "Siapkan KTP dan kartu ujian, cek lokasi, lalu tidur cukup. Kamu sudah siap.");
-  push(6002, atTime(addDays(START,4*7),"07:00"), "Saatnya daftar TOEFL ITP resmi", "Cari jadwal sekitar "+dShort(TOEFL_DATE)+" di IIEF atau pusat bahasa kampus terdekat.");
+  push(6001, atTime(addDays(EXAM(),-1),"19:00"), "Besok ujian SKD ✍️", "Siapkan KTP asli dan kartu ujian, cek lokasi CAT, lalu tidur cukup. Kamu sudah berlatih untuk ini.");
+  push(6002, atTime(addDays(EXAM(),7),"07:00"), "Saatnya daftar TOEFL ITP resmi", "Cari jadwal sekitar "+dShort(TOEFL_DATE_FN())+" di IIEF atau pusat bahasa kampus terdekat.");
+  if (!S.registered) push(6003, atTime(addDays(today(),1),"07:00"), "Sudah daftar CPNS di SSCASN?", "Pendaftaran dibuka sejak 27 November. Jangan menunggu hari terakhir — cek batas waktu instansi pilihanmu.");
   if (list.length) await LN.schedule({notifications:list});
   schedCount = list.length;
 }
@@ -923,11 +1122,12 @@ async function nativeInit(){
       const party = document.querySelector(".party");
       if ($layer.firstChild){ $layer.replaceChildren(); return; }
       if (party){ party.remove(); document.querySelectorAll(".conf").forEach(c=>c.remove()); return; }
+      const pr = document.getElementById("practice"); if (pr){ pr.remove(); render(); return; }
       if (document.getElementById("focus")) return;
       if (tab!=="hari"){ setTab("hari"); return; }
       APP.minimizeApp();
     });
-    APP.addListener("resume", async ()=>{ await refreshPerms(); const t = today(); if (inPlan(t) && keyOf(t)!==lastDay){ lastDay = keyOf(t); sel = t; } scheduleAll(); render(); if (F) showFocus(); });
+    APP.addListener("resume", async ()=>{ await refreshPerms(); const t = today(); if (inPlan(t) && keyOf(t)!==lastDay){ lastDay = keyOf(t); sel = t; } scheduleAll(); render(); if (F) showFocus(); syncAll(); });
   }
   await scheduleAll(); render(); checkUpdate();
 }
@@ -994,6 +1194,7 @@ document.querySelectorAll("nav.tabs button").forEach(b=> b.addEventListener("cli
 let lastDay = keyOf(today());
 setInterval(()=>{ const k = keyOf(today()); if (k!==lastDay){ lastDay = k; if (inPlan(today())) sel = today(); render(); } }, 60000);
 boot();
+if (S.started) syncAll();
 nativeInit();
 if (!CAP && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
