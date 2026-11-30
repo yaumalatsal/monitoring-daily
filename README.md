@@ -13,6 +13,15 @@ Buka file itu di HP, izinkan pemasangan dari browser bila diminta, lalu buka **L
 - pengingat Senin pagi untuk langkah penting minggu itu, dan Minggu malam untuk simpan cadangan;
 - pemberitahuan kalau ada versi baru.
 
+## Tab Pantau (monitoring)
+
+- Ringkasan konsistensi: persen rencana terlaksana, total jam belajar, rantai sekarang & terbaik, waktu fokus nyata (dari timer dan latihan bank soal), sesi selesai, olahraga minggu ini.
+- Hari terlewat dalam 2 minggu terakhir (ketuk untuk membuka hari itu).
+- Kalender 20 minggu: tuntas / sebagian / terlewat, hari ini dan tanggal ujian SKD ditandai.
+- Grafik menit per minggu dibanding rencana, pembagian waktu per jalur, dan suasana hati 14 hari.
+- **Kirim laporan**: ringkasan minggu ini sebagai teks untuk WhatsApp / pendamping belajar. **Ekspor CSV**: log harian lengkap.
+- Di tab Hari ini, geser kiri/kanan untuk pindah hari. Pintasan layar utama (PWA): Pantau dan Latihan.
+
 Versi web (tanpa notifikasi): https://yaumalatsal.github.io/monitoring-daily/
 
 Data (centang, skor, catatan) hanya tersimpan di HP. Gunakan **Simpan cadangan** di tab Materi.

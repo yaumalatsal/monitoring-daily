@@ -198,6 +198,30 @@ details[open] summary::after{transform:rotate(-135deg)}
 .res .arrow{color:var(--ink3);font-size:var(--s3)}
 .onb{min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:24px;padding-top:24px}
 .onb .goalrow{display:flex;gap:16px;align-items:center;padding:16px;border-radius:20px;background:var(--card);box-shadow:var(--shadow)}
+/* pantau (monitoring) */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kpi{background:var(--sunk);border-radius:16px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi .v{font-family:var(--mono);font-size:var(--s3);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:var(--s1);color:var(--ink3)}
+.kpi.good .v{color:var(--good)} .kpi.bad .v{color:var(--warn)}
+.heat{display:grid;grid-template-columns:26px repeat(20,minmax(0,1fr));grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:3px}
+.heat .lb{font-size:10px;color:var(--ink3);line-height:1;align-self:center}
+.hc{aspect-ratio:1;border-radius:4px;background:var(--sunk);padding:0;min-width:0}
+.hc.l1{background:color-mix(in srgb,var(--good) 40%,transparent)} .hc.l2{background:var(--good)}
+.hc.miss{background:color-mix(in srgb,var(--warn) 22%,transparent)}
+.hc.fut{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.hc.now{box-shadow:0 0 0 2px var(--brand)} .hc.exam{box-shadow:0 0 0 2px var(--sun)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:var(--s1);color:var(--ink3)}
+.legend span{display:inline-flex;align-items:center;gap:4px} .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.bars{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;align-items:end;height:112px}
+.bar{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.bar .pl{position:absolute;bottom:0;left:8%;right:8%;background:var(--sunk);border-radius:6px 6px 0 0}
+.bar .dn{position:relative;width:60%;background:var(--brand);border-radius:6px 6px 0 0;min-height:2px}
+.bar.cur .dn{background:var(--sun)}
+.barl{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;text-align:center;font-size:10px;color:var(--ink3)}
+.split{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--sunk)} .split i{display:block;height:100%}
+.moods{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:0;text-align:center}
+.moods .e{font-size:16px;line-height:1.4} .moods .d{font-size:9px;color:var(--ink3);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -206,7 +230,7 @@ details[open] summary::after{transform:rotate(-135deg)}
 <div class="cta" id="cta" hidden><div class="in" id="ctaIn"></div></div>
 <nav class="tabs" id="tabs" hidden><div class="in">
   <button data-tab="hari" class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hari ini</button>
-  <button data-tab="target"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Target</button>
+  <button data-tab="target"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Pantau</button>
   <button data-tab="latih"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Latihan</button>
   <button data-tab="jalan"><svg viewBox="0 0 24 24"><path d="M4 19c4 0 4-6 8-6s4-8 8-8"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/></svg>Perjalanan</button>
   <button data-tab="lain"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg>Materi</button>
@@ -436,6 +460,7 @@ function h(tag, attrs, ...kids){
   return n;
 }
 const $app = document.getElementById("app"), $layer = document.getElementById("layer");
+const buzz = ms => { try { if (navigator.vibrate && !matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate(ms); } catch(e){} };
 function toast(msg){
   const t = h("div",{class:"pill", style:"position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 148px);z-index:50;padding:12px 16px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow)", role:"status", text:msg});
   document.body.append(t); setTimeout(()=>t.remove(), 2400);
@@ -597,7 +622,8 @@ function renderHari(){
     h("div",{class:"pills"},
       st>0 ? h("span",{class:"pill sun", text:"🔥 "+st+" hari berturut-turut"}) : h("span",{class:"pill sun", text:"✨ Mulai rantai hari belajarmu"}),
       h("span",{class:"pill sport", text:"🏃 Olahraga "+ws.sp+" dari "+GOAL.sport+" minggu ini"}),
-      h("span",{class:"pill", text:"📚 "+(ws.m? dur(ws.m) : "0 menit")+" minggu ini"}))
+      h("span",{class:"pill", text:"📚 "+(ws.m? dur(ws.m) : "0 menit")+" minggu ini"}),
+      focusSec(d) ? h("span",{class:"pill", text:"⏱ fokus "+dur(focusSec(d)/60)+" hari ini"}) : null)
   ));
 
   // week strip
@@ -619,7 +645,7 @@ function renderHari(){
   if (p.sport){
     out.push(h("div",{class:"sec-t", text:"Pagi"}));
     out.push(taskBtn({g:"sport", title:"Olahraga 30 menit", sub:"Menunya kita bahas nanti — centang kalau sudah", done:d.sport,
-      onTick:()=>{ d.sport=!d.sport; save(); scheduleAll(); if (d.sport) toast("Mantap! Badan bergerak, otak lebih segar 💪"); render(); },
+      onTick:()=>{ d.sport=!d.sport; save(); scheduleAll(); buzz(d.sport ? 25 : 10); if (d.sport) toast("Mantap! Badan bergerak, otak lebih segar 💪"); render(); },
       onOpen:()=>openHow("OLAH","Olahraga 30 menit", 30, null)}));
   }
   // evening
@@ -662,7 +688,7 @@ function taskBtn(o){
 function toggle(k,i){
   const d = day(k), had = d.done.includes(i);
   d.done = had ? d.done.filter(x=>x!==i) : d.done.concat(i).sort();
-  save(); scheduleAll();
+  save(); scheduleAll(); buzz(had ? 10 : 25);
   const p = planFor(fromKey(k));
   if (!had && d.done.length===p.sessions.length && S.lastParty!==k){ S.lastParty = k; save(); celebrate(fromKey(k)); }
   else if (!had) toast(["Satu langkah lagi ✓","Bagus, lanjut!","Tercatat ✓","Sedikit demi sedikit 🌱"][Math.floor(Math.random()*4)]);
@@ -737,7 +763,9 @@ function showFocus(){
 }
 function chime(){ try{ if(!actx) return; [0,.25,.5].forEach((t,j)=>{ const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=[660,880,1100][j]; g.gain.setValueAtTime(.18,actx.currentTime+t); g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+.35); o.connect(g); g.connect(actx.destination); o.start(actx.currentTime+t); o.stop(actx.currentTime+t+.4); }); if (navigator.vibrate) navigator.vibrate([120,80,120]); }catch(e){} }
 function endFocus(markDone){
-  const f = F; F = null; saveF(); showFocus(); alarmFor();
+  const f = F;
+  if (f) logFocus(f.k, f.i, f.total - (f.paused!=null ? f.paused : Math.max(0, (f.endAt-Date.now())/1000)), "timer");
+  F = null; saveF(); showFocus(); alarmFor();
   if (f && markDone && !day(f.k).done.includes(f.i)) toggle(f.k, f.i); else render();
 }
 document.addEventListener("visibilitychange",()=>{ if (!document.hidden && F) showFocus(); });
@@ -758,10 +786,150 @@ function celebrate(date){
   setTimeout(()=>conf.remove(), 3500);
 }
 
+/* =================== PANTAU: monitoring from the daily log =================== */
+// Everything here is computed on the phone from S.days, so it works offline.
+const FEEL_E = ["","😩","🙁","😐","🙂","😄"];
+const focusSec = dd => ((dd && dd.log) || []).reduce((a,x)=>a+(x.sec||0),0);
+function logFocus(k, i, sec, kind){
+  if (!(sec >= 30)) return;
+  const d = day(k); d.log = (d.log||[]).concat({i, sec:Math.round(sec), kind, at:Date.now()}); save();
+}
+function monitorStats(){
+  const t = today(), ti = idx(t), last = Math.min(DAYS-1, ti);
+  const r = {pastDays:0, planS:0, doneS:0, planM:0, doneM:0, spP:0, spD:0, focus:0, best:0, active:0, groups:{}, missed:[], feels:[]};
+  let run = 0;
+  for (let n=0; n<=last; n++){
+    const d = addDays(START,n), p = planFor(d); if (!p) continue;
+    const dd = S.days[keyOf(d)], md = minutesDone(d), past = n < ti;
+    if (dd){ r.focus += focusSec(dd); (dd.done||[]).forEach(j=>{ const s = p.sessions[j]; if (s){ const g = grOf(s[0]); r.groups[g] = (r.groups[g]||0) + s[2]; } }); }
+    r.doneM += md; r.doneS += dd ? dd.done.length : 0;
+    if (md > 0) r.active++;
+    if (past){ r.pastDays++; r.planS += p.sessions.length; r.planM += p.total; if (p.sport){ r.spP++; if (dd && dd.sport) r.spD++; } if (!md && ti-n <= 14) r.missed.push(d); }
+    run = md > 0 ? run+1 : (past ? 0 : run); r.best = Math.max(r.best, run);
+  }
+  // today's planned work counts once it is done, so the rate is never dragged down mid-day
+  if (ti >= 0 && ti < DAYS){ const p = planFor(t); r.planS += (S.days[keyOf(t)]||{done:[]}).done.length; r.planM += minutesDone(t); if (p && p.sport && (S.days[keyOf(t)]||{}).sport){ r.spP++; r.spD++; } }
+  r.rate = r.planM ? Math.round(r.doneM / r.planM * 100) : null;
+  for (let n=Math.max(0,last-13); n<=last; n++){ const d = addDays(START,n); r.feels.push([d, (S.days[keyOf(d)]||{}).feel||0]); }
+  return r;
+}
+function heatmap(){
+  const t = today(), ex = keyOf(EXAM()), grid = h("div",{class:"heat", role:"grid", "aria-label":"Kalender konsistensi 20 minggu"});
+  ["Sen","","Rab","","Jum","","Min"].forEach(l=> grid.append(h("span",{class:"lb", text:l})));
+  for (let n=0; n<DAYS; n++){
+    const d = addDays(START,n), p = planFor(d), md = minutesDone(d), k = keyOf(d), cls = ["hc"];
+    if (d > t) cls.push("fut"); else if (p && md >= p.total) cls.push("l2"); else if (md > 0) cls.push("l1"); else if (d < t) cls.push("miss");
+    if (k === keyOf(t)) cls.push("now"); else if (k === ex) cls.push("exam");
+    grid.append(h("button",{class:cls.join(" "), "aria-label":dayLong(d)+": "+(d>t ? "belum" : md ? dur(md)+" belajar" : "tidak belajar"),
+      onclick:()=>{ sel = d; setTab("hari"); }}));
+  }
+  return grid;
+}
+function weekBars(){
+  const wNow = Math.min(WEEKS, Math.max(1, weekOf(today()))), from = Math.max(1, wNow-7), ws = [];
+  for (let w=from; w<from+8; w++) ws.push(w);
+  const data = ws.map(w=>{ let pl=0, dn=0; for (let i=0;i<7;i++){ const d = addDays(START,(w-1)*7+i), p = planFor(d); if (p){ pl += p.total; dn += minutesDone(d); } } return {w, pl, dn}; });
+  const mx = Math.max(60, ...data.map(x=>Math.max(x.pl, x.dn)));
+  return h("div",{class:"stack"},
+    h("div",{class:"bars", role:"img", "aria-label":"Menit belajar per minggu dibanding rencana"}, data.map(x=> h("div",{class:"bar"+(x.w===wNow?" cur":""), title:"Minggu "+x.w+": "+dur(x.dn)+" dari "+dur(x.pl)},
+      h("span",{class:"pl", style:"height:"+(x.pl/mx*100)+"%"}), h("span",{class:"dn", style:"height:"+(x.dn/mx*100)+"%"})))),
+    h("div",{class:"barl"}, data.map(x=> h("span",{text:"M"+x.w}))));
+}
+function monitorCard(){
+  const r = monitorStats(), st = streak(), ws = weekSum(today());
+  const kpi = (v, l, tone) => h("div",{class:"kpi"+(tone?" "+tone:"")}, h("span",{class:"v", text:v}), h("span",{class:"l", text:l}));
+  const kids = [
+    h("div",{class:"top"}, h("span",{class:"ico", html:'<svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>'}), h("div",{class:"grow"}, h("div",{class:"small muted", text:"Dari centang harian di HP ini"}), h("div",{class:"b", text:"Konsistensi belajar"}))),
+    h("div",{class:"kpis"},
+      kpi(r.rate==null ? "–" : r.rate+"%", "rencana terlaksana", r.rate==null ? "" : r.rate>=80 ? "good" : r.rate<50 ? "bad" : ""),
+      kpi(dur(r.doneM).replace(" menit","m").replace(" jam","j"), "total belajar"),
+      kpi(st+" hari", "rantai sekarang · terbaik "+r.best),
+      kpi(r.focus ? dur(r.focus/60).replace(" menit","m").replace(" jam","j") : "–", "waktu fokus nyata (timer & latihan)"),
+      kpi(r.doneS+"/"+r.planS, "sesi selesai"),
+      kpi(ws.sp+"/"+GOAL.sport, "olahraga minggu ini", ws.sp>=GOAL.sport ? "good" : ""))
+  ];
+  if (r.missed.length) kids.push(h("div",{class:"small"}, h("span",{class:"b", style:"color:var(--warn)", text:r.missed.length+" hari terlewat dalam 2 minggu: "}),
+    ...r.missed.slice(-6).map(d=> h("button",{class:"link small", style:"min-height:32px;margin-right:8px", onclick:()=>{ sel = d; setTab("hari"); }, text:HR[d.getDay()]+" "+d.getDate()}))));
+  else if (r.pastDays) kids.push(h("div",{class:"small b", style:"color:var(--good)", text:"Tidak ada hari terlewat dalam 2 minggu terakhir 👏"}));
+  kids.push(h("div",{class:"g2"}, h("button",{class:"btn soft", onclick:()=>shareReport(today())}, "Kirim laporan"), h("button",{class:"btn ghost", onclick:exportCsv}, "Ekspor CSV")));
+  return h("div",{class:"card goal", style:"--g:var(--brand)"}, ...kids);
+}
+function monitorDetail(){
+  const r = monitorStats(), out = [];
+  out.push(h("div",{class:"card stack16"}, h("div",{class:"row"}, h("div",{class:"b grow", text:"Kalender 20 minggu"}), h("span",{class:"small muted", text:r.active+" hari aktif"})), heatmap(),
+    h("div",{class:"legend"}, h("span",null, h("i",{style:"background:var(--good)"}),"tuntas"), h("span",null, h("i",{style:"background:color-mix(in srgb,var(--good) 40%,transparent)"}),"sebagian"),
+      h("span",null, h("i",{style:"background:color-mix(in srgb,var(--warn) 22%,transparent)"}),"terlewat"), h("span",null, h("i",{style:"box-shadow:0 0 0 2px var(--sun)"}),"ujian SKD")),
+    h("div",{class:"small muted", text:"Ketuk kotak untuk membuka hari itu."})));
+  const tot = Object.values(r.groups).reduce((a,b)=>a+b,0);
+  out.push(h("div",{class:"card stack16"}, h("div",{class:"row"}, h("div",{class:"b grow", text:"Menit per minggu"}), h("span",{class:"small muted", text:"abu = rencana"})), weekBars(),
+    tot ? h("div",{class:"stack"}, h("div",{class:"small b", text:"Pembagian waktu belajar"}),
+      h("div",{class:"split"}, Object.entries(r.groups).map(([g,m])=> h("i",{style:"width:"+(m/tot*100)+"%;background:"+GR[g].c, title:GR[g].name}))),
+      h("div",{class:"legend"}, Object.entries(r.groups).map(([g,m])=> h("span",null, h("i",{style:"background:"+GR[g].c}), GR[g].name+" "+Math.round(m/tot*100)+"%")))) : null));
+  if (r.feels.some(f=>f[1])){
+    const fs = r.feels.filter(f=>f[1]), avg = fs.reduce((a,f)=>a+f[1],0)/fs.length, low = fs.filter(f=>f[1]<=2).length;
+    out.push(h("div",{class:"card stack"}, h("div",{class:"b", text:"Suasana hati 14 hari"}),
+      h("div",{class:"moods"}, r.feels.map(([d,f])=> h("div",null, h("div",{class:"e", text:f ? FEEL_E[f] : "·"}), h("div",{class:"d", text:d.getDate()})))),
+      h("div",{class:"small muted", text:"Rata-rata "+FEEL_E[Math.round(avg)]+(low>=4 ? " · "+low+" hari terasa berat — pertimbangkan sesi lebih ringan dan tidur lebih awal." : "")})));
+  }
+  return out;
+}
+function weekReport(date){
+  const w = Math.min(WEEKS, Math.max(1, weekOf(date))), s0 = addDays(START,(w-1)*7), lines = [];
+  let pl=0, dn=0, sp=0, spP=0, ses=0, sesP=0, foc=0; const miss=[], notes=[];
+  for (let i=0;i<7;i++){
+    const d = addDays(s0,i), p = planFor(d), dd = S.days[keyOf(d)]; if (!p || d > today()) continue;
+    pl += p.total; dn += minutesDone(d); sesP += p.sessions.length; ses += dd ? dd.done.length : 0; foc += focusSec(dd);
+    if (p.sport){ spP++; if (dd && dd.sport) sp++; }
+    if (!minutesDone(d) && d < today()) miss.push(HR[d.getDay()]);
+    if (dd && dd.note && dd.note.trim()) notes.push(HR[d.getDay()]+": "+dd.note.trim().slice(0,120));
+  }
+  const L = byDate(S.scores.filter(s=>s.type==="skd")), last = L[L.length-1];
+  lines.push("📊 Laporan Langkah CPNS — Minggu ke-"+w+" ("+dShort(s0)+" – "+dShort(addDays(s0,6))+")");
+  if (S.name) lines.push("Nama: "+S.name);
+  lines.push("📚 Belajar: "+dur(dn)+" dari "+dur(pl)+" rencana"+(pl ? " ("+Math.round(dn/pl*100)+"%)" : ""));
+  lines.push("✅ Sesi: "+ses+"/"+sesP+(foc ? " · ⏱ fokus nyata "+dur(foc/60) : ""));
+  lines.push("🏃 Olahraga: "+sp+"/"+spP+" hari");
+  lines.push("🔥 Rantai: "+streak()+" hari berturut-turut");
+  lines.push(miss.length ? "⚠️ Hari terlewat: "+miss.join(", ") : "👏 Tidak ada hari terlewat");
+  if (last) lines.push("🎯 Tryout terakhir ("+dShort(fromKey(last.date))+"): "+(last.twk+last.tiu+last.tkp)+" (TWK "+last.twk+", TIU "+last.tiu+", TKP "+last.tkp+")");
+  if (REMOTE.readiness && REMOTE.readiness.ringkasan) lines.push("🧭 Kesiapan: "+REMOTE.readiness.ringkasan);
+  lines.push("⭐ Langkah penting: "+wk(w)[3]+(S.ms[w] ? " — tercapai" : " — belum"));
+  if (notes.length) lines.push("", "Catatan:", ...notes);
+  return lines.join("\n");
+}
+async function shareOut(text, title){
+  try {
+    if (CAP && P.Share){ await P.Share.share({title, text, dialogTitle:title}); return; }
+    if (navigator.share){ await navigator.share({title, text}); return; }
+  } catch(e){ if (/cancel|abort/i.test(String(e && (e.name||e.message||e)))) return; }
+  try { await navigator.clipboard.writeText(text); toast("Laporan disalin — tempel di WhatsApp"); }
+  catch(e){ sheet(close => [h("div",{class:"h", text:title}), h("textarea",{readonly:true, style:"min-height:260px", text:text}), h("button",{class:"btn ghost", onclick:close}, "Tutup")]); }
+}
+function shareReport(date){ shareOut(weekReport(date), "Laporan mingguan Langkah"); }
+async function exportCsv(){
+  const q = v => '"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const rows = [["tanggal","minggu","sesi_rencana","sesi_selesai","menit_rencana","menit_selesai","fokus_menit","olahraga_rencana","olahraga","suasana","catatan"]];
+  const last = Math.min(DAYS-1, idx(today()));
+  for (let n=0;n<=last;n++){ const d = addDays(START,n), p = planFor(d), dd = S.days[keyOf(d)] || {done:[], sport:false, feel:0, note:""}; if (!p) continue;
+    rows.push([keyOf(d), p.week, p.sessions.length, dd.done.length, p.total, minutesDone(d), Math.round(focusSec(dd)/60), p.sport?1:0, dd.sport?1:0, dd.feel||"", dd.note||""]); }
+  const csv = "﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n"), name = "langkah-log-"+keyOf(today())+".csv";
+  if (CAP && P.Filesystem && P.Share){
+    try { const r = await P.Filesystem.writeFile({path:name, data:csv, directory:"CACHE", encoding:"utf8"});
+      await P.Share.share({title:"Log harian Langkah", files:[r.uri], dialogTitle:"Kirim log ke…"}); }
+    catch(e){ if (!/cancel/i.test(String(e && (e.message||e)))) toast("Ekspor gagal"); }
+    return;
+  }
+  const a = h("a",{href:URL.createObjectURL(new Blob([csv],{type:"text/csv"})), download:name});
+  document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast("Log harian diunduh ("+(rows.length-1)+" hari)");
+}
+
 /* =================== TARGET =================== */
 const byDate = arr => arr.slice().sort((a,b)=> a.date.localeCompare(b.date) || a.at-b.at);
 function renderTarget(){
-  const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:"Catat hasil setiap selesai tryout atau latihan"}), h("div",{class:"h", text:"Seberapa dekat kamu dengan target"}))];
+  const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:"Konsistensi harian, kesiapan dan skor dalam satu layar"}), h("div",{class:"h", text:"Pantau progres"}))];
+  out.push(monitorCard(), ...monitorDetail());
+  out.push(h("div",{class:"sec-t", text:"Skor & target"}));
   out.push(...[readinessCard(), skdCard(), GOALS.toefl && toeflCard(), GOALS.penerjemah && trCard()].filter(Boolean));
   out.push(h("p",{class:"small muted", text:"Ambang SKD 2026 dilaporkan sama dengan 2024: TWK 65, TIU 80, TKP 166. Yang maju ke SKB hanya peringkat teratas sebanyak 3× kebutuhan formasi."}));
   return out;
@@ -1197,6 +1365,7 @@ async function openPractice(ctx){
         h("button",{class:"btn", style:"margin-top:auto", onclick:submit}, "Kirim lagi")); return;
     }
     const pct = r.persen, mins = Math.round((Date.now()-t0)/60000);
+    if (!ctx.logged){ ctx.logged = true; logFocus(ctx.k!=null ? ctx.k : keyOf(today()), ctx.k!=null ? ctx.i : -1, answers.reduce((a,x)=>a+x.seconds,0), "latihan"); }
     const msg = pct>=85 ? "Mantap, kamu menguasai topik ini." : pct>=70 ? "Bagus. Pelajari penjelasan soal yang salah." : "Topik ini perlu diulang. Baca penjelasannya pelan-pelan.";
     const byId = Object.fromEntries(qs.map(q=>[q.id,q]));
     box.replaceChildren(
@@ -1269,7 +1438,7 @@ async function doSchedule(){
       push(2000+n, atTime(d,S.notif.study), "Waktunya belajar 📚", "Malam ini "+dur(left.reduce((a,s)=>a+s[2],0))+": "+left[0][1]+(left.length>1 ? " dan "+(left.length-1)+" sesi lain." : "."));
       push(3000+n, atTime(d,S.notif.nudge), "Jangan putus rantainya 🔥", left.length===p.sessions.length ? "Belum ada sesi hari ini. Satu sesi 15–30 menit pun sudah dihitung." : "Tinggal "+left.length+" sesi lagi. Selesaikan satu dulu, ya.");
     }
-    if (S.notif.weekly && d.getDay()===0) push(4000+p.week, atTime(d,"20:30"), "Simpan cadangan & intip minggu depan 💾", "Tab Materi → Simpan cadangan. Lalu lihat fokus minggu ke-"+Math.min(WEEKS,p.week+1)+" di tab Perjalanan.");
+    if (S.notif.weekly && d.getDay()===0) push(4000+p.week, atTime(d,"20:30"), "Laporan minggu ini & cadangan 💾", "Tab Pantau → Kirim laporan. Tab Materi → Simpan cadangan. Lalu lihat fokus minggu ke-"+Math.min(WEEKS,p.week+1)+" di tab Perjalanan.");
   }
   push(6001, atTime(addDays(EXAM(),-1),"19:00"), "Besok ujian SKD ✍️", "Siapkan KTP asli dan kartu ujian, cek lokasi CAT, lalu tidur cukup. Kamu sudah berlatih untuk ini.");
   push(6002, atTime(addDays(EXAM(),7),"07:00"), "Saatnya daftar TOEFL ITP resmi", "Cari jadwal sekitar "+dShort(TOEFL_DATE_FN())+" di IIEF atau pusat bahasa kampus terdekat.");
@@ -1387,7 +1556,7 @@ function openSettings(){
       timeRow("sport","Olahraga pagi","Hanya di hari jadwal olahraga"),
       timeRow("study","Mulai belajar","Berisi sesi apa saja malam itu"),
       timeRow("nudge","Pengingat rantai","Hanya muncul kalau belum selesai"),
-      h("div",{class:"setrow"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Minggu malam"}), h("div",{class:"small muted", text:"Ingatkan simpan cadangan & cek minggu depan"})),
+      h("div",{class:"setrow"}, h("div",{class:"grow"}, h("div",{class:"b", text:"Minggu malam"}), h("div",{class:"small muted", text:"Ingatkan kirim laporan, simpan cadangan & cek minggu depan"})),
         sw(S.notif.weekly, "Pengingat Minggu malam", async ()=>{ S.notif.weekly = !S.notif.weekly; save(); await scheduleAll(); reopen(); }))));
     out.push(h("p",{class:"small muted", text:"Alarm timer: saat kamu menekan ▶ Mulai, HP akan berbunyi ketika waktunya habis — walau layar mati atau aplikasi ditutup. Senin pagi juga ada pengingat langkah penting minggu itu."}));
     out.push(h("button",{class:"btn soft", onclick:async()=>{
@@ -1418,6 +1587,17 @@ function setTab(t){
   render(); window.scrollTo(0,0);
 }
 document.querySelectorAll("nav.tabs button").forEach(b=> b.addEventListener("click",()=>setTab(b.dataset.tab)));
+// Swipe left/right on "Hari ini" to move between days.
+let sx = null, sy = 0;
+$app.addEventListener("touchstart", e=>{ if (tab!=="hari" || e.touches.length!==1 || e.target.closest("textarea,input")) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+$app.addEventListener("touchend", e=>{
+  if (sx==null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+  if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)*0.6) return;
+  const nd = addDays(sel, dx < 0 ? 1 : -1); if (!inPlan(nd)) return;
+  sel = nd; buzz(8); render();
+}, {passive:true});
+// Home-screen shortcuts open a tab directly (manifest "shortcuts": ./?tab=target).
+try { const qt = new URLSearchParams(location.search).get("tab"); if (["hari","target","latih","jalan","lain"].includes(qt)) setTimeout(()=>setTab(qt), 0); } catch(e){}
 // day changes while the app stays open
 let lastDay = keyOf(today());
 setInterval(()=>{ const k = keyOf(today()); if (k!==lastDay){ lastDay = k; if (inPlan(today())) sel = today(); render(); } }, 60000);
