@@ -275,6 +275,7 @@ const PRACTICE = {
  "ENG": {topic:"TF.VOCAB", n:8},
  "TF-1": {topic:"TF.STRUCT", n:10},
  "TF-2": {topic:"TF.WE", n:10},
+ "TF-3": {local:"listen", part:"A", n:10},
  "TF-5": {topic:"TF.READ", n:5},
  "TF-6": {topic:"TF.VOCAB", n:10},
  "TR-3": {topic:"TRJ.ISTILAH", n:10},
@@ -1053,7 +1054,7 @@ function openScore(kind){
 /* =================== LATIHAN (three tracks) =================== */
 const VERIF = {kutipan_dicek_otomatis:"Kutipan dicek ke naskah UUD 1945.", dihitung_otomatis:"Kunci dihitung dan diperiksa ulang otomatis.",
   aturan_logika:"Bentuk penalaran sah.", aturan_bahasa:"Kunci berdasarkan aturan bahasa yang disebut di penjelasan.",
-  sumber_kbbi:"Sesuai KBBI / padanan istilah Badan Bahasa.", bukti_teks_dicek:"Bukti jawaban dicek ada di bacaan."};
+  sumber_kbbi:"Sesuai KBBI / padanan istilah Badan Bahasa.", bukti_teks_dicek:"Bukti jawaban dicek ada di bacaan.", bukti_naskah_dicek:"Bukti jawaban dicek ada di naskah audio."};
 const focusMode = () => (S.account && S.account.profile && S.account.profile.mode) || "skd_dulu";
 const SEIMBANG = {Senin:["TF-1","Structure TOEFL (bank soal)",15], Selasa:["TR-K","Kata baku KBBI (bank soal)",15], Rabu:["TF-6","Kosakata akademik (bank soal)",15],
   Kamis:["TR-3","Padanan istilah (bank soal)",15], Jumat:["TF-2","Written Expression (bank soal)",15]};
@@ -1066,7 +1067,12 @@ const TRACKS = [
    {name:"Deret angka", cfg:{topic:"TIU.NUM.DERET", n:10}, topic:"TIU.NUM.DERET"},
    {name:"Perbandingan kuantitatif", cfg:{topic:"TIU.NUM.KUANT", n:10}, topic:"TIU.NUM.KUANT"},
    {name:"Silogisme", cfg:{topic:"TIU.VERBAL", n:8}, topic:"TIU.VERBAL"}]},
- {g:"toefl", name:"TOEFL ITP", note:"Soal buatan sendiri mengikuti format TOEFL ITP (bukan soal ETS). Listening tetap lewat audio VOA/BBC dan simulasi buku.", items:[
+ {g:"toefl", name:"TOEFL ITP", note:"Soal buatan sendiri mengikuti format TOEFL ITP (bukan soal ETS). Listening dibacakan suara HP dan bisa dikerjakan tanpa internet; hasil Listening belum tercatat di server.", items:[
+   {name:"Listening: percakapan pendek", cfg:{local:"listen", part:"A", n:10}, sub:"60 soal · audio dibacakan HP"},
+   {name:"Listening: percakapan panjang", cfg:{local:"listen", part:"B"}, sub:"4 percakapan · 4 soal per audio"},
+   {name:"Listening: ceramah", cfg:{local:"listen", part:"C"}, sub:"6 ceramah · 4 soal per audio"},
+   {name:"Simulasi Listening Paket 1", cfg:{local:"listen", paket:1}, sub:"50 soal · ±35 menit"},
+   {name:"Simulasi Listening Paket 2", cfg:{local:"listen", paket:2}, sub:"50 soal · ±35 menit"},
    {name:"Campuran Structure & Written Expression", cfg:{topic:"TF", n:20}},
    {name:"Structure", cfg:{topic:"TF.STRUCT", n:10}, topic:"TF.STRUCT"},
    {name:"Written Expression", cfg:{topic:"TF.WE", n:10}, topic:"TF.WE"},
@@ -1098,7 +1104,7 @@ function renderLatihan(){
     }
     tr.items.forEach(it=>{
       const st = it.topic ? topicStats(it.topic) : null;
-      const sub = st ? (st.count ? st.count+" soal" : "") + (st.pct!=null ? " · "+st.pct+"% benar dari "+st.ans+" jawaban" : st.count ? " · belum dicoba" : "") : it.cfg.n+" soal acak";
+      const sub = it.sub ? it.sub : st ? (st.count ? st.count+" soal" : "") + (st.pct!=null ? " · "+st.pct+"% benar dari "+st.ans+" jawaban" : st.count ? " · belum dicoba" : "") : it.cfg.n+" soal acak";
       kids.push(h("div",{class:"row", style:"padding:4px 0"}, h("div",{class:"grow"}, h("div",{class:"b", text:it.name}), h("div",{class:"small muted", text:sub})),
         h("button",{class:"btn soft", style:"width:auto;padding:8px 16px;min-height:44px", onclick:()=>openPractice({code:null, title:it.name, cfg:it.cfg, g:tr.g})}, "Latih")));
     });
@@ -1318,19 +1324,20 @@ function openPracticeTopic(topic, title){ openPractice({code:null, title: title 
 async function openPractice(ctx){
   const cfg = ctx.cfg || PRACTICE[ctx.code], g = ctx.g || (ctx.code ? grOf(ctx.code) : "cpns");
   const box = h("div",{class:"focus", id:"practice", role:"dialog", "aria-modal":"true", "aria-label":"Latihan soal", style:"--g:"+GR[g].c});
-  const close = ()=>{ box.remove(); render(); };
+  const close = ()=>{ stopSpeak(); box.remove(); render(); };
   const head = (sub)=> h("div",{class:"row"}, h("span",{class:"ico", html:svg(GR[g].ic)}), h("div",{class:"grow"}, h("div",{class:"small muted", text:sub}), h("div",{class:"h", text:ctx.title})),
     h("button",{class:"del", onclick:close, "aria-label":"Tutup latihan"}, "Tutup"));
   document.body.append(box);
   box.replaceChildren(head("Memuat soal…"), h("div",{class:"live", text:"Mengambil soal terverifikasi dari bank soal…"}));
   let qs;
   try {
+    if (cfg.local === "listen") qs = await listeningSet(cfg); else {
     const qp = new URLSearchParams({n:String(cfg.n)}); if (cfg.topic) qp.set("topic", cfg.topic); if (cfg.section) qp.set("section", cfg.section);
-    qs = (await apiCall("/v1/practice?"+qp.toString())).questions;
+    qs = (await apiCall("/v1/practice?"+qp.toString())).questions; }
     if (!qs.length) throw new Error("kosong");
   } catch(e){
     box.replaceChildren(head("Bank soal belum bisa dimuat"),
-      h("div",{class:"live"}, h("div",{class:"b", text:"Butuh internet untuk mengambil soal."}), h("div",{class:"small muted", text:"Coba lagi saat tersambung, atau kerjakan dari buku/aplikasi tryout dengan timer."})),
+      h("div",{class:"live"}, h("div",{class:"b", text: cfg.local ? "Soal Listening belum bisa dibuka." : "Butuh internet untuk mengambil soal."}), h("div",{class:"small muted", text:"Coba lagi saat tersambung, atau kerjakan dari buku/aplikasi tryout dengan timer."})),
       h("div",{class:"stack", style:"margin-top:auto"},
         h("button",{class:"btn", onclick:()=>{ box.remove(); openPractice(ctx); }}, "Coba lagi"),
         ctx.k ? h("button",{class:"btn ghost", onclick:()=>{ box.remove(); startFocus(ctx.k, ctx.i); }}, "Pakai timer saja") : null));
@@ -1340,12 +1347,13 @@ async function openPractice(ctx){
   let cur = 0, shownAt = Date.now();
   const t0 = Date.now(), clock = h("span",{class:"small muted"});
   const tick = setInterval(()=>{ if (!document.body.contains(box)) return clearInterval(tick); const s = Math.round((Date.now()-t0)/1000); clock.textContent = pad(Math.floor(s/60))+":"+pad(s%60)+" · target "+Math.round(qs.length*55/60)+" menit"; }, 1000);
-  const step = (skip)=>{ const a = answers[cur]; if (skip) a.chosen = null; a.seconds += Math.round((Date.now()-shownAt)/1000); if (cur < qs.length-1){ cur++; shownAt = Date.now(); show(); } else submit(); };
+  const step = (skip)=>{ stopSpeak(); const a = answers[cur]; if (skip) a.chosen = null; a.seconds += Math.round((Date.now()-shownAt)/1000); if (cur < qs.length-1){ cur++; shownAt = Date.now(); show(); } else submit(); };
   function show(){
     const q = qs[cur], a = answers[cur];
     box.replaceChildren(
       head("Soal "+(cur+1)+" dari "+qs.length),
       h("div",{class:"meter", html:'<i style="width:'+Math.round(cur/qs.length*100)+'%"></i>'}), clock,
+      q.script ? audioBox(q, qs[cur-1]) : null,
       h("div",{class:"how"}, h("div",{style:"white-space:pre-wrap", text:q.stem})),
       h("div",{class:"stack"}, q.options.map(o=> h("button",{class:"task"+(a.chosen===o.key?" done":""), style:"--g:var(--brand);text-align:left", "aria-pressed":a.chosen===o.key?"true":"false",
         onclick:()=>{ a.chosen = o.key; show(); }}, h("span",{class:"ico", style:"width:40px;height:40px;border-radius:12px", text:o.key}), h("span",{class:"grow t", style:"text-decoration:none;color:var(--ink)", text:o.text})))),
@@ -1359,7 +1367,7 @@ async function openPractice(ctx){
     box.replaceChildren(head("Menilai…"), h("div",{class:"live", text:"Mencocokkan jawabanmu dengan kunci terverifikasi…"}));
     await ensureLearner();
     let r;
-    try { r = await apiCall("/v1/practice/check", {answers}); }
+    try { r = cfg.local ? checkLocal(qs, answers) : await apiCall("/v1/practice/check", {answers}); }
     catch(e){
       box.replaceChildren(head("Gagal menilai"), h("div",{class:"live", text:"Koneksi terputus saat menilai. Jawabanmu belum hilang — coba kirim lagi."}),
         h("button",{class:"btn", style:"margin-top:auto", onclick:submit}, "Kirim lagi")); return;
@@ -1370,7 +1378,7 @@ async function openPractice(ctx){
     const byId = Object.fromEntries(qs.map(q=>[q.id,q]));
     box.replaceChildren(
       head("Hasil latihan"),
-      h("div",{class:"card hero-card stack"}, h("div",{class:"big", text:r.benar+" dari "+r.dari}), h("div",{text:"benar ("+pct+"%) dalam "+dur(Math.max(1,mins))}), h("div",{class:"small", text:msg+(r.tercatat?" Tercatat di progresmu.":"")})),
+      h("div",{class:"card hero-card stack"}, h("div",{class:"big", text:r.benar+" dari "+r.dari}), cfg.paket ? h("div",{class:"small", text:"Perkiraan skor Listening ≈ "+Math.round(31+r.benar/50*37)+" (skala 31–68, perkiraan kasar, bukan tabel resmi ETS)"}) : null, h("div",{text:"benar ("+pct+"%) dalam "+dur(Math.max(1,mins))}), h("div",{class:"small", text:msg+(r.tercatat?" Tercatat di progresmu.":"")})),
       h("div",{class:"sec-t", text:"Pembahasan"}),
       ...r.results.filter(x=>!x.error).map((x,n)=>{ const q = byId[x.id], mine = answers.find(a=>a.id===x.id).chosen, opt = k=> (q.options.find(o=>o.key===k)||{}).text;
         return h("details",{class:"card", style:"padding:16px", open: !x.correct ? true : null},
@@ -1378,11 +1386,71 @@ async function openPractice(ctx){
           !x.correct ? h("p",{class:"small", style:"margin-top:8px", text:"Jawabanmu: "+(mine ? mine+". "+opt(mine) : "dilewati")}) : null,
           h("p",{class:"small b", style:"margin-top:6px", text:"Kunci: "+x.answer_key+". "+opt(x.answer_key)}),
           h("p",{class:"small", style:"margin-top:6px", text:x.explanation}),
+          q.script ? h("details",{style:"margin-top:6px"}, h("summary",{class:"small muted", text:"Naskah audio"}), h("p",{class:"small", style:"white-space:pre-wrap;margin-top:6px", text:q.script})) : null,
           h("p",{class:"small muted", style:"margin-top:6px", text: VERIF[x.verification] || ""})); }),
       h("button",{class:"btn", style:"margin-top:8px", onclick:()=>{ box.remove(); if (ctx.k!=null && !day(ctx.k).done.includes(ctx.i)) toggle(ctx.k, ctx.i); else render(); syncAll(); }}, ctx.k!=null ? "Selesai, centang sesi ini" : "Selesai"));
     box.scrollTop = 0;
   }
   show();
+}
+
+/* ---------- Listening: bundled bank + text-to-speech ---------- */
+let LISTEN = null;
+async function listeningSet(cfg){
+  if (!LISTEN) LISTEN = await fetch("./toefl-listening.json").then(r=>{ if (!r.ok) throw new Error("listening"); return r.json(); });
+  const pick = (arr, n)=>{ const a = arr.slice(); for (let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a.slice(0, n); };
+  if (cfg.paket) return LISTEN.filter(q=>q.paket===cfg.paket).sort((a,b)=>a.order-b.order);
+  const pool = LISTEN.filter(q=>q.part===cfg.part);
+  if (cfg.part === "A") return pick(pool, cfg.n || 10);
+  const g = pick([...new Set(pool.map(q=>q.group))], 1)[0];   // one conversation or talk, its questions in order
+  return pool.filter(q=>q.group===g).sort((a,b)=>a.order-b.order);
+}
+function checkLocal(qs, answers){
+  const results = qs.map(q=>{ const a = answers.find(x=>x.id===q.id); return {id:q.id, correct: a.chosen===q.key, answer_key:q.key, explanation:q.explanation, verification:"bukti_naskah_dicek"}; });
+  const benar = results.filter(x=>x.correct).length;
+  return {benar, dari:qs.length, persen: Math.round(benar/qs.length*100), tercatat:false, results};
+}
+let speakRun = 0;
+function stopSpeak(){
+  speakRun++;
+  try { if (P.TextToSpeech) P.TextToSpeech.stop(); } catch(e){}
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e){}
+}
+function webVoice(who){
+  const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v=>/^en[-_]US/i.test(v.lang));
+  const fem = vs.find(v=>/female|zira|samantha|aria|jenny|susan|karen|google us english/i.test(v.name));
+  const mal = vs.find(v=>/david|mark|guy|alex|fred/i.test(v.name));
+  return who === "W" ? fem || vs[0] : who === "M" ? mal || vs[1] || vs[0] : vs[0];
+}
+function sayLine(text, who){
+  const pitch = who === "M" ? 0.85 : who === "W" ? 1.12 : 1;
+  if (P.TextToSpeech) return P.TextToSpeech.speak({text, lang:"en-US", rate:0.9, pitch, volume:1, category:"playback"});
+  if (!window.speechSynthesis) return Promise.reject(new Error("no-tts"));
+  return new Promise((ok, bad)=>{ const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 0.92; u.pitch = pitch;
+    const v = webVoice(who); if (v) u.voice = v;
+    u.onend = ok; u.onerror = e=> (e.error === "interrupted" || e.error === "canceled") ? ok() : bad(e); speechSynthesis.speak(u); });
+}
+async function speakScript(script, onState){
+  stopSpeak(); const run = ++speakRun;
+  onState(true);
+  try {
+    for (const ln of script.split("\n").filter(Boolean)){
+      if (run !== speakRun) return;
+      const m = ln.match(/^(M|W|Narrator):\s*(.*)$/);
+      await sayLine(m ? m[2] : ln, m ? m[1] : "N");
+    }
+  } catch(e){ if (run === speakRun) toast("Suara tidak tersedia di perangkat ini. Naskahnya ada di pembahasan."); }
+  finally { if (run === speakRun) onState(false); }
+}
+function audioBox(q, prev){
+  const same = prev && prev.group && prev.group === q.group;
+  const label = q.part === "A" ? "Percakapan pendek" : q.part === "B" ? "Percakapan panjang" : "Ceramah";
+  const btn = h("button",{class:"btn", style:"width:auto;flex:none;padding:10px 18px"});
+  const set = on=>{ btn.textContent = on ? "■ Berhenti" : (q.played ? "▶ Putar ulang" : "▶ Putar audio");
+    btn.onclick = on ? ()=>{ stopSpeak(); set(false); } : ()=>{ q.played = true; speakScript(q.script, set); }; };
+  set(false);
+  return h("div",{class:"how row", style:"gap:12px;align-items:center"}, btn,
+    h("div",{class:"small muted grow", text: label+(same ? " · audio sama dengan soal sebelumnya" : "")+". Di tes asli audio hanya diputar sekali."}));
 }
 
 function readinessCard(){
