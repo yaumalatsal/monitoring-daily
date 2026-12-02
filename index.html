@@ -136,6 +136,8 @@ nav.tabs button.on{color:var(--brand);font-weight:700}
 .chip{font-size:var(--s1);font-weight:700;padding:4px 12px;border-radius:999px;background:var(--sunk);color:var(--ink2)}
 .chip.ok{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
 .chip.no{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.fm-row{width:100%;text-align:left;background:none;border:0;padding:8px 0;color:inherit;font:inherit;min-height:44px;cursor:pointer;border-top:1px solid var(--line)}
+.fm-k{border:0;cursor:pointer;min-height:36px}.fm-k.on{background:var(--ink);color:var(--bg)}
 .spark{width:100%;height:48px}
 .spark polyline{fill:none;stroke:var(--g);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .spark .area{fill:color-mix(in srgb,var(--g) 12%,transparent);stroke:none}
@@ -269,13 +271,15 @@ details[open] summary::after{transform:rotate(-135deg)}
 (function(){
 "use strict";
 /* =================== PLAN =================== */
-const START = new Date(2026,10,30), WEEKS = 20, DAYS = WEEKS*7;
+// The plan starts on the Monday of the week the learner began (never before 30 Nov 2026) and runs to their SKD date + the weeks after it.
+const PLAN_MIN = new Date(2026,10,30);
+let START = new Date(PLAN_MIN), WEEKS = 20, DAYS = WEEKS*7;
 const GOAL = {skd:400, toefl:550, kpj:350, salah:0.5, sport:4};
 const AMBANG = {twk:65, tiu:80, tkp:166}, MAX = {twk:150, tiu:175, tkp:225};
 // SKD runs Jan-Mar 2027 (KemenPANRB, 25 Nov 2026). Until the exam card shows the real date, 2 Feb 2027 (media report) is the default.
 const EXAM_DEFAULT = "2027-02-02";
 const EXAM = () => { try { return fromKey(S.examDate || EXAM_DEFAULT); } catch(e){ return fromKey(EXAM_DEFAULT); } };
-const examWeek = () => Math.min(WEEKS-1, Math.max(2, weekOf(EXAM())));
+const examWeek = () => Math.min(WEEKS-1, weekOf(EXAM()));   // 0 or less: SKD is already behind this learner
 const TOEFL_DATE_FN = () => addDays(EXAM(), 9*7);   // TOEFL ITP moves to after SKD
 const HARI = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"], HR = ["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -289,7 +293,7 @@ const GR = {
   eval:{name:"Evaluasi", c:"var(--eval)", ic:"notebook"},
   sport:{name:"Olahraga", c:"var(--sport)", ic:"run"}
 };
-const grOf = code => /^(TWK|TIU|TKP|SKD)/.test(code)?"cpns": (code.startsWith("TF")||code==="ENG")?"toefl": code.startsWith("TR")?"tr": code==="OLAH"?"sport":"eval";
+const grOf = code => /^(TWK|TIU|TKP|SKD|SKB)/.test(code)?"cpns": (code.startsWith("TF")||code==="ENG")?"toefl": code.startsWith("TR")?"tr": code==="OLAH"?"sport":"eval";
 
 // Sessions with a code here open the in-app practice screen, drawing verified questions from the API.
 const PRACTICE = {
@@ -312,7 +316,7 @@ const PRACTICE = {
 };
 
 // Periods: S = sprint to SKD, U = exam week, L = after SKD (TOEFL, translation, SKB).
-// [olahraga menit, [ [kode, judul, menit] ... ]]
+// [olahraga menit, [ [kode, judul, menit] ... ], sesi pengganti bila semua sesi di atas bukan tujuan learner]
 const T = {
  "S|Senin":[30,[["TIU-H","Hitung cepat (bank soal)",20],["TWK-2","Soal pasal UUD 1945 (bank soal)",20],["TKP-1","TKP: 20 soal tryout + alasan",30]]],
  "S|Selasa":[0,[["TIU-2","Deret angka (bank soal)",20],["TWK-1","Materi TWK: baca & ringkas",30],["TIU-L","Silogisme (bank soal)",15],["ENG","Jaga bahasa Inggris",15]]],
@@ -323,13 +327,13 @@ const T = {
  "S|Minggu":[30,[["UM-1","Bahas tryout kemarin",30],["UM-2","Siapkan minggu depan",15]]],
  "U|Hari":[0,[["TWK-2","Soal pasal UUD, ringan",15],["TIU-H","Hitung cepat, ringan",15],["TKP-0","Baca ulang prinsip BerAKHLAK",10]]],
  "U|Ujian":[0,[["SKD-UJIAN","Ujian SKD — bawa KTP & kartu ujian",100]]],
- "L|Senin":[30,[["SKB-1","Materi SKB jabatanmu (bila lolos SKD)",30],["TF-1","Grammar TOEFL (Structure)",30],["TF-6","15 kosakata baru di Anki",15]]],
- "L|Selasa":[0,[["TWK-1","Baca & ringkas materi TWK",30],["TF-3","Listening + menirukan audio",30],["TR-1","Terjemah berita Inggris → Indonesia",30]]],
- "L|Rabu":[30,[["TIU-2","Deret angka, logika & gambar",30],["TF-5","Reading: 2 bacaan berwaktu",30],["TF-6","15 kosakata baru di Anki",15]]],
- "L|Kamis":[0,[["SKB-1","Materi SKB jabatanmu (bila lolos SKD)",30],["TF-2","Cari kesalahan grammar",30],["TR-2","Terjemah teks Indonesia → Inggris",30]]],
+ "L|Senin":[30,[["SKB-1","Materi SKB jabatanmu",30],["TF-1","Grammar TOEFL (Structure)",30],["TF-6","15 kosakata baru di Anki",15]]],
+ "L|Selasa":[0,[["SKB-2","Latihan soal SKB / studi kasus jabatan",30],["TF-3","Listening + menirukan audio",30],["TR-1","Terjemah berita Inggris → Indonesia",30]]],
+ "L|Rabu":[30,[["SKB-1","Materi SKB jabatanmu",30],["TF-5","Reading: 2 bacaan berwaktu",30],["TF-6","15 kosakata baru di Anki",15]]],
+ "L|Kamis":[0,[["SKB-2","Latihan soal SKB / studi kasus jabatan",30],["TF-2","Cari kesalahan grammar",30],["TR-2","Terjemah teks Indonesia → Inggris",30]]],
  "L|Jumat":[30,[["UM-1","Ulas soal yang salah minggu ini",30],["TR-3","Glosarium & cek ejaan",30]]],
- "L|Sabtu-Ganjil":[30,[["TR-5","Simulasi tes penerjemah",90]]],
- "L|Sabtu-Genap":[0,[["TF-7","Simulasi TOEFL lengkap",115]]],
+ "L|Sabtu-Ganjil":[30,[["TR-5","Simulasi tes penerjemah",90]],[["SKB-3","Simulasi SKB berwaktu",60]]],
+ "L|Sabtu-Genap":[0,[["TF-7","Simulasi TOEFL lengkap",115]],[["SKB-3","Simulasi SKB berwaktu",60]]],
  "L|Minggu":[30,[["UM-1","Bahas hasil latihan kemarin",30],["UM-2","Siapkan minggu depan",15]]]
 };
 // how-to: [langkah, tanda berhasil]
@@ -342,7 +346,7 @@ const HOW = {
  "TIU-3":["10 soal dalam 10 menit. Untuk soal urutan atau posisi duduk, buat tabel kecil di kertas.","8 dari 10 benar."],
  "TIU-4":["10 soal gambar (8 menit) lalu 20 soal padanan kata, sinonim, antonim (8 menit).","Tiga perempat soal benar."],
  "TKP-1":["20 soal dalam 15 menit. Setelahnya, untuk tiap soal tulis kenapa jawaban terbaik itu terbaik: melayani, profesional, mau bekerja sama, berinisiatif, tidak menyalahkan orang lain. Semua ini ada di nilai ASN BerAKHLAK.","Rata-rata jawabanmu bernilai 4 dari 5."],
- "SKD-1":["Kondisikan seperti ujian: 110 soal, 100 menit, HP jauh, tanpa jeda. Lewati soal yang makan lebih dari 1½ menit dan kembali di akhir. Setelah selesai, catat hasilnya di tab Target.","Lolos ketiga batas nilai dan total di atas 400."],
+ "SKD-1":["Kondisikan seperti ujian: 110 soal, 100 menit, HP jauh, tanpa jeda. Lewati soal yang makan lebih dari 1½ menit dan kembali di akhir. Setelah selesai, catat hasilnya di tab Target.","Lolos ambang jalurmu dan total mendekati targetmu."],
  "SKD-2":["40 soal campuran TWK dan TIU dari bank soal, sekitar 37 menit. TKP tidak ada di bank karena kunci resminya tidak dipublikasikan; latih TKP lewat tryout.","Minimal 30 dari 40 benar, selesai tepat waktu."],
  "TIU-H":["Soal hitung cepat dari bank soal: pecahan, desimal, persen. Tanpa kalkulator, kerjakan di kertas. Hafalkan pasangan umum seperti 0,125 = 1/8.","13 dari 15 benar."],
  "TIU-L":["Soal silogisme dari bank soal. Gambar lingkaran Venn atau tulis bentuknya (jika P maka Q). Hati-hati dengan kesimpulan yang membalik kalimat.","7 dari 8 benar."],
@@ -351,7 +355,9 @@ const HOW = {
  "TR-K":["10 soal kata baku dari bank soal (sesuai KBBI). Catat kata yang masih salah dan ulangi besok.","9 dari 10 benar."],
  "TKP-0":["Baca ulang 7 nilai BerAKHLAK dan cara menilai pilihan TKP (tab Materi). Jangan belajar materi baru menjelang ujian.","Kamu bisa menyebutkan ketujuh nilai tanpa melihat."],
  "SKD-UJIAN":["Datang 60 menit sebelum sesi. Bawa KTP asli dan kartu ujian dari SSCASN. Kerjakan bagian terkuat dulu, lewati soal lebih dari 1½ menit, dan isi semua jawaban TKP. Setelah selesai, catat nilaimu di tab Target.","Kamu sudah berlatih untuk ini. Tenang dan fokus."],
- "SKB-1":["Bila lolos SKD: pelajari materi SKB sesuai jabatan yang kamu lamar (lihat pengumuman instansi). Bila belum lolos: pakai slot ini untuk TOEFL.","Tahu kisi-kisi SKB jabatanmu."],
+ "SKB-1":["Bila lolos SKD: pelajari materi SKB sesuai jabatan yang kamu lamar. Kisi-kisinya ada di pengumuman instansi; materi teknisnya ada di peraturan jabatan fungsional itu (tugas, kegiatan, kompetensi). Ringkas 1 subbab per sesi. Bila belum lolos SKD: ulang materi SKD terlemahmu untuk seleksi berikutnya.","Bisa menjelaskan tugas pokok jabatanmu tanpa catatan."],
+ "SKB-2":["20–30 soal teknis sesuai kisi-kisi SKB jabatanmu (buku atau tryout SKB bidangmu), atau 1 studi kasus: tulis langkahmu menangani satu tugas nyata jabatan itu. Catat konsep yang belum dikuasai.","Minimal 70% soal benar."],
+ "SKB-3":["Simulasi SKB berwaktu seperti ujian: jumlah soal dan durasi ikuti pengumuman instansimu (bila belum ada, 60 menit). HP jauh, tanpa jeda. Setelahnya bahas setiap soal yang salah.","Nilai naik dari simulasi sebelumnya."],
  "TF-1":["10 soal Structure dari bank soal (format TOEFL ITP: melengkapi kalimat). Setiap pembahasan menyebut aturan tata bahasanya — catat aturan yang masih asing.","8 dari 10 benar."],
  "TF-2":["10 soal Written Expression dari bank soal: pilih bagian kalimat yang salah. Tulis jenis kesalahannya: kata kerja, bentuk kata, kesejajaran, kata depan.","8 dari 10 benar."],
  "TF-3":["20 menit soal listening. Lalu 10 menit menirukan: putar audio 1 menit dari VOA atau BBC, ulangi kalimat demi kalimat.","4 dari 5 soal percakapan pendek benar."],
@@ -367,38 +373,47 @@ const HOW = {
  "OLAH":["Jadwalnya dulu — menu latihannya akan dibahas nanti. Yang penting tubuh bergerak 30 menit.","4 kali seminggu."]
 };
 // Phases follow the learner's SKD date (S.examDate).
+function afterName(){
+  const x = ["SKB"]; if (GOALS.toefl) x.push("TOEFL"); if (GOALS.penerjemah) x.push("penerjemah");
+  return x.length === 1 ? x[0] : x.slice(0,-1).join(", ")+" & "+x[x.length-1];
+}
 function phases(){
-  const ew = examWeek();
+  const ew = examWeek(), extra = [GOALS.toefl && "TOEFL ITP", GOALS.penerjemah && "terjemahan"].filter(Boolean);
   return [
     {n:"Sprint SKD", w:[1, ew-1], d:"Bank soal tiap hari, tryout penuh tiap Sabtu."},
     {n:"Minggu ujian", w:[ew, ew], d:"Latihan ringan, tidur cukup, lalu ujian SKD."},
-    {n:"Lanjut: TOEFL, penerjemah & SKB", w:[ew+1, WEEKS], d:"Kembali ke TOEFL ITP dan terjemahan; siapkan SKB bila lolos."}
-  ];
+    {n:"Lanjut: "+afterName(), w:[Math.max(1, ew+1), WEEKS], d:"Siapkan SKB jabatanmu bila lolos SKD"+(extra.length ? "; kembali ke "+extra.join(" dan ") : "")+"."}
+  ].filter(p => p.w[0] <= p.w[1] && p.w[1] >= 1);
 }
 const ENG_KEEP = "Cukup 15 menit sehari supaya tetap hangat.", TR_LATER = "Ditunda sampai setelah SKD.";
 const SPRINT = [
  ["Tryout diagnostik hari Sabtu; mulai bank soal TIU dan pasal UUD.", "Daftar CPNS di SSCASN (pilih 1 formasi)"],
  ["Hitung cepat & persen; Pembukaan dan pasal kunci UUD 1945.", "Pantau hasil seleksi administrasi di SSCASN"],
  ["Deret & silogisme; lembaga negara; kenali 7 nilai BerAKHLAK.", "Cek pengumuman administrasi & masa sanggah"],
- ["Tryout + perbaiki 2 topik terlemah (libur akhir tahun).", "Total tryout naik dari tryout pertama"],
- ["Perbandingan kuantitatif & soal cerita; nasionalisme dan bela negara.", "TIU lolos ambang (80) di tryout"],
- ["TKP intensif: 45 soal per sesi dari tryout bernilai 1–5.", "TKP lolos ambang (166) di tryout"],
+ ["Tryout + perbaiki 2 topik terlemah.", "Total tryout naik dari tryout pertama"],
+ ["Perbandingan kuantitatif & soal cerita; nasionalisme dan bela negara.", "TIU lolos ambang jalurmu di tryout"],
+ ["TKP intensif: 45 soal per sesi dari tryout bernilai 1–5.", "TKP minimal 166 di tryout (rata-rata 3,7 per soal)"],
  ["Tryout dua kali seminggu (Rabu ringkas, Sabtu penuh).", "Cetak kartu ujian begitu tersedia di SSCASN"],
- ["Latihan di jam yang sama dengan jadwal ujianmu.", "Lolos ketiga ambang di 3 tryout berturut-turut"]
+ ["Latihan di jam yang sama dengan jadwal ujianmu.", "Lolos ambang jalurmu di 3 tryout berturut-turut"]
 ];
 const AFTER = [
- ["Cek hasil SKD; bila lolos, pelajari kisi-kisi SKB jabatanmu.", "Tes diagnostik TOEFL; pasang Anki.", "Terjemahkan 300 kata sebagai patokan.", "Catat hasil SKD dan skor awal TOEFL"],
- ["Materi SKB jabatan.", "Grammar dasar & listening percakapan.", "Kesepadanan makna, KBBI dan EYD.", "Daftar tes TOEFL ITP resmi (IIEF / kampus terdekat)"],
- ["Materi SKB jabatan.", "Written expression & reading.", "Teks pendidikan; mulai glosarium.", "Cek jadwal tes HPI di hpi.or.id"],
- ["Ikuti jadwal SKB dan pengumuman instansi.", "Simulasi TOEFL tiap dua minggu.", "Simulasi tes penerjemah 90 menit.", "Simulasi TOEFL di atas 530"]
+ ["Cek hasil SKD di SSCASN; bila lolos, unduh kisi-kisi SKB jabatanmu dari pengumuman instansi.", "Tes diagnostik TOEFL; pasang Anki.", "Terjemahkan 300 kata sebagai patokan.", "Catat hasil SKD di tab Pantau"],
+ ["SKB: tugas & fungsi jabatanmu (dari kisi-kisi dan peraturan jabatan fungsionalnya).", "Grammar dasar & listening percakapan.", "Kesepadanan makna, KBBI dan EYD.", "Siapkan dokumen SKB sesuai pengumuman instansi"],
+ ["SKB: regulasi & pengetahuan teknis bidang jabatan.", "Written expression & reading.", "Teks pendidikan; mulai glosarium.", "Simulasi SKB berwaktu pertama"],
+ ["SKB: latihan soal & studi kasus jabatan; ikuti jadwal SKB instansi.", "Simulasi TOEFL tiap dua minggu.", "Simulasi tes penerjemah 90 menit.", "Ikuti SKB sesuai jadwal di kartu ujian"]
 ];
+const AFTER_MS = {toefl:[null, "Daftar tes TOEFL ITP resmi (IIEF / kampus terdekat)", null, "Simulasi TOEFL di atas 530"], tr:[null, null, "Cek jadwal tes HPI di hpi.or.id", null]};
 // [CPNS, TOEFL, Penerjemah, langkah penting] for week w
 function wk(w){
   const ew = examWeek();
-  if (w < ew){ const r = SPRINT[Math.min(w-1, SPRINT.length-1)]; return [r[0], ENG_KEEP, TR_LATER, r[1]]; }
+  // count back from the exam, so a short sprint still ends with the final-weeks advice; week 1 is always the diagnostic week
+  if (w < ew){ const r = SPRINT[w === 1 ? 0 : Math.max(1, SPRINT.length-(ew-w))]; return [r[0], ENG_KEEP, TR_LATER, r[1]]; }
   if (w === ew) return ["Latihan ringan; cek lokasi CAT; tidur cukup.", "Istirahat.", "Istirahat.", "Ujian SKD — bawa KTP & kartu ujian"];
   if (w === WEEKS) return ["Lihat hasil seleksi dan susun langkah berikutnya.", "Rangkum skor TOEFL.", "Rapikan portofolio terjemahan.", "Evaluasi besar & rencana berikutnya"];
-  return AFTER[Math.min(w-ew-1, AFTER.length-1)];
+  const i = Math.min(Math.max(0, w-ew-1), AFTER.length-1), r = AFTER[i].slice();
+  const ms = (GOALS.toefl && AFTER_MS.toefl[i]) || (GOALS.penerjemah && AFTER_MS.tr[i]);
+  if (ms) r[3] = r[3]+" · "+ms;
+  return r;
 }
 const RES = [
  ["cpns",[["SSCASN — pendaftaran resmi","sscasn.bkn.go.id","https://sscasn.bkn.go.id"],["BKN — pengumuman & simulasi ujian","bkn.go.id","https://www.bkn.go.id"],["KemenPANRB — aturan & nilai BerAKHLAK","menpan.go.id","https://menpan.go.id"],["Naskah UUD 1945","mkri.id","https://www.mkri.id"],["Buku Pancasila & Sejarah SMA gratis","buku.kemdikbud.go.id","https://buku.kemdikbud.go.id"],["Khan Academy — dasar hitungan","khanacademy.org","https://www.khanacademy.org"]]],
@@ -447,8 +462,19 @@ function planFor(d){
   let base = t[1];
   if (per === "S" && focusMode() === "seimbang"){ base = base.filter(x=>x[0]!=="ENG"); if (SEIMBANG[h]) base = base.concat([SEIMBANG[h]]); }
   let sessions = base.filter(x=>allowedGroup(grOf(x[0])));   // drop TOEFL / translation work the profile does not aim for
-  if (!sessions.length) sessions = [["UM-1","Ulas materi minggu ini",30]];
+  if (!sessions.length) sessions = t[2] || [["UM-1","Ulas materi minggu ini",30]];
+  sessions = fitBudget(sessions);
   return {week:w, period:per, sport:t[0], sessions, total:sessions.reduce((a,s)=>a+s[2],0)};
+}
+// Daily time budget (Profil): shorter sessions on busy days; full simulations keep their real length.
+const FIXED_LEN = /^(SKD-1|SKD-UJIAN|SKB-3|TF-7|TR-5)$/;
+function fitBudget(sessions){
+  const b = S.prefs && S.prefs.menit;
+  if (!b || b >= 90) return sessions;
+  const flex = sessions.filter(x=>!FIXED_LEN.test(x[0])).reduce((a,x)=>a+x[2],0);
+  if (flex <= b) return sessions;
+  const f = b/flex;
+  return sessions.map(x=> FIXED_LEN.test(x[0]) ? x : [x[0], x[1], Math.max(10, Math.round(x[2]*f/5)*5)]);
 }
 const phaseOf = w => phases().findIndex(p => w>=p.w[0] && w<=p.w[1]);
 
@@ -459,6 +485,22 @@ try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.
 const NOTIF_DEFAULT = {on:true, sport:"04:50", study:"19:20", nudge:"21:00", weekly:true};
 S.notif = Object.assign({}, NOTIF_DEFAULT, S.notif||{});
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast("Tidak bisa menyimpan — memori HP penuh?"); } }
+S.prefs = S.prefs || {};   // jalur formasi + menit belajar per hari; the server profile has no fields for these yet
+function setupPlan(){
+  if (!S.startDate){
+    const keys = Object.keys(S.days||{}).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+    let d = keys.length ? fromKey(keys[0]) : today();
+    d = addDays(d, -((d.getDay()+6)%7));                 // back to Monday
+    if (d < PLAN_MIN) d = new Date(PLAN_MIN);
+    S.startDate = keyOf(d); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  }
+  START = fromKey(S.startDate);
+  const pf = (S.account && S.account.profile) || {}, g = pf.goals;
+  const more = !g || g.toefl !== false || !!g.penerjemah;
+  const ew = Math.floor(Math.round((EXAM()-START)/86400000)/7)+1;
+  WEEKS = Math.max(ew, 0) + (more ? 10 : 6); DAYS = WEEKS*7;
+}
+setupPlan();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 const day = k => S.days[k] || (S.days[k] = {done:[], sport:false, feel:0, note:""});
 function minutesDone(date){
@@ -498,13 +540,53 @@ function toast(msg){
 
 /* =================== STATE =================== */
 let tab = "hari";
-let sel = (()=>{ const t = today(); return idx(t)<0 ? new Date(START) : idx(t)>=DAYS ? addDays(START,DAYS-1) : t; })();
+const clampSel = d => { const t = d || today(); return idx(t)<0 ? new Date(START) : idx(t)>=DAYS ? addDays(START,DAYS-1) : t; };
+let sel = clampSel();
+function replan(){ setupPlan(); sel = clampSel(sel); }
 let goalKind = "skd", armed = null;
 
 /* =================== ACCOUNT & PROFILE =================== */
 // Each person signs in; their profile (major, goals, targets, exam date) shapes the plan, targets and news.
-const MAJORS = ["S-1 PENDIDIKAN BAHASA INGGRIS","S-1 BAHASA INGGRIS","S-1 SASTRA INGGRIS","S-1 PENDIDIKAN BAHASA INDONESIA","S-1 PENDIDIKAN MATEMATIKA",
-  "S-1 PENDIDIKAN GURU SEKOLAH DASAR","S-1 ILMU HUKUM","S-1 ILMU KOMUNIKASI","S-1 ADMINISTRASI PUBLIK","S-1 MANAJEMEN","S-1 AKUNTANSI","S-1 STATISTIKA","S-1 KEHUTANAN","S-1 KEPERAWATAN"];
+// Suggestions: the most common education names in SSCASN formasi 2026, every level (SMA/SMK to S-3, profesi, spesialis). Any other name can be typed.
+const MAJORS = ["S-1 PENDIDIKAN BAHASA INGGRIS","S-1 BAHASA INGGRIS","S-1 SASTRA INGGRIS","S-1 PENDIDIKAN BAHASA INDONESIA","S-1 PENDIDIKAN MATEMATIKA","S-1 PENDIDIKAN GURU SEKOLAH DASAR","S-1 ILMU HUKUM","S-1 ILMU KOMUNIKASI","S-1 ADMINISTRASI PUBLIK","S-1 MANAJEMEN","S-1 AKUNTANSI","S-1 STATISTIKA","S-1 KEHUTANAN","S-1 KEPERAWATAN","SLTA SEDERAJAT","SLTA","SLTA IPA","SMK KEHUTANAN","SMK PERTANIAN","SMK PERIKANAN","SMK PERKEBUNAN","SMK PETERNAKAN","SMK PELAYARAN","SMK TATA BOGA","SMK","SMK TEKNOLOGI PENANGKAPAN IKAN","SMK PERMESINAN PERIKANAN","SMK BUDIDAYA PERIKANAN","SMK AGROBISNIS PRODUKSI TERNAK","SMA IPA","SMA IPS","SMA SEDERAJAT","D-III RADIODIAGNOSTIK DAN RADIOTERAPI","D-III TEKNIK RADIODIAGNOSTIK DAN RADIOTERAPI","D-III RADIOLOGI","D-III TEKNIK RADIOLOGI","D-III TEKNIK RONTGEN","D-III PERTANIAN","D-III KEHUTANAN","D-III PENGELOLAAN HASIL HUTAN","D-III PENGELOLAAN HUTAN","D-III BUDI DAYA TANAMAN HUTAN","D-III PENYULUHAN KEHUTANAN","D-III GEOGRAFI","D-III EKOWISATA","D-III PENGELOLAAN HUTAN ALAM PRODUKSI","D-III TEKNOLOGI PRODUKSI KAYU","D-III PENGOLAHAN HASIL HUTAN","D-III TEKNOLOGI HASIL PERTANIAN","D-III SISTEM INFORMASI","D-III MANAJEMEN","D-III TEKNIK INFORMATIKA","D-III PENYULUHAN PERTANIAN","D-III BUDI DAYA TANAMAN HORTIKULTURA","D-III BUDI DAYA TANAMAN PANGAN","D-III BUDI DAYA TANAMAN PERKEBUNAN","D-III BUDI DAYA PERTANIAN LAHAN KERING","D-III ILMU KEHUTANAN","D-III MANAJEMEN INFORMATIKA","D-III KESEHATAN HEWAN","D-III AKUNTANSI","D-III TEKNIK KOMPUTER","D-III AGRIBISNIS","D-III PERKEBUNAN","D-III ADMINISTRASI PERKANTORAN","D-III KOMPUTER","D-III BIOLOGI","D-III PETERNAKAN","D-III PERIKANAN TANGKAP","D-III BUDI DAYA IKAN","D-III PERIKANAN","D-III ADMINISTRASI PUBLIK","D-III TEKNIK KELAUTAN","D-III TEKNOLOGI KELAUTAN","D-III PERBENIHAN","D-III PRODUKSI TERNAK","D-III BUDIDAYA PERIKANAN","D-III TEKNOLOGI HASIL TERNAK","D-III PRODUKSI DAN TEKNOLOGI PAKAN TERNAK","D-III USAHA BUDI DAYA IKAN","D-III ILMU PETERNAKAN","D-III ILMU BIOLOGI","D-III USAHA BUDI DAYA TERNAK","D-III BIOLOGI TERAPAN","D-III KELAUTAN","D-III PEMBANGUNAN PETERNAKAN","D-III BIOTEKNOLOGI PETERNAKAN","D-III NUTRISI DAN MAKANAN TERNAK","D-III TEKNOLOGI HASIL PERKEBUNAN","D-III SOSIAL EKONOMI PETERNAKAN","D-III MIKROBIOLOGI","D-III BUDIDAYA PERTANIAN","D-III TEKNOLOGI BUDIDAYA PERIKANAN","D-III TEKNOLOGI PERTANIAN","D-III MANAJEMEN SUMBER DAYA MANUSIA","D-III TEKNIK PERTANIAN","D-III TEKNOLOGI PENGOLAHAN HASIL PERIKANAN","D-III PENGOLAHAN HASIL LAUT ATAU HASIL PERIKANAN","D-III PENGOLAHAN HASIL PERIKANAN","D-III TEKNIK","D-III BUDIDAYA HUTAN","D-III MANAJEMEN SUMBER DAYA HUTAN","D-IV PERTANIAN","D-IV PETERNAKAN","D-IV PENGELOLAAN HUTAN","D-IV KEHUTANAN","D-IV AKUNTANSI","D-IV GEOGRAFI","D-IV BIOLOGI","D-IV PERIKANAN","D-IV SISTEM INFORMASI GEOGRAFIS","D-IV TEKNIK INFORMATIKA","D-IV SAINS DATA TERAPAN","D-IV MANAJEMEN","D-IV SISTEM INFORMASI","D-IV TEKNOLOGI REKAYASA PERANGKAT LUNAK","D-IV EKONOMI","D-IV KOMUNIKASI MASSA","D-IV STATISTIKA","D-IV AKUNTANSI SEKTOR PUBLIK","D-IV TEKNOLOGI INFORMASI","D-IV DESAIN KOMUNIKASI VISUAL","D-IV TEKNIK KOMPUTER","D-IV ADMINISTRASI NEGARA","D-IV MATEMATIKA","D-IV PENGELOLAAN ARSIP DAN REKAMAN INFORMASI","D-IV MANAJEMEN REKOD DAN ARSIP","D-IV KEBIJAKAN DAN MANAJEMEN PAJAK","D-IV TEKNOLOGI REKAYASA KOMPUTER GRAFIS","D-IV KEARSIPAN","D-IV GIZI DAN DIETETIKA","D-IV DESAIN MEDIA","D-IV ILMU KOMUNIKASI","D-IV ADMINISTRASI PEMERINTAHAN DAERAH","D-IV ILMU PEMERINTAHAN","D-IV ANALISIS KEUANGAN","D-IV KEAMANAN SISTEM INFORMASI","D-IV REKAYASA KEAMANAN SIBER","D-IV ILMU KOMPUTER","D-IV TEKNIK LINGKUNGAN","D-IV TEKNOLOGI REKAYASA MULTIMEDIA","D-IV KECERDASAN BUATAN DAN ROBOTIK","D-IV TEKNOLOGI REKAYASA MULTIMEDIA GRAFIS","D-IV TEKNIK GEODESI","D-IV KEAMANAN SISTEM INFORMASI KEIMIGRASIAN","D-IV INFORMATIKA","D-IV KEARSIPAN DIGITAL","D-IV MANAJEMEN KEUANGAN SEKTOR PUBLIK","D-IV KEUANGAN PUBLIK","D-IV TEKNIK SIPIL","D-IV MANAJEMEN INFORMASI KESEHATAN","D-IV PERPUSTAKAAN DIGITAL","S-1 HUKUM","S-1 SISTEM INFORMASI","S-1 BIOLOGI","S-1 PETERNAKAN","S-1 PERTANIAN","S-1 ILMU PEMERINTAHAN","S-1 ILMU KELAUTAN","S-1 PENGELOLAAN HUTAN","S-1 PERIKANAN","S-1 AKUAKULTUR","S-1 EKONOMI","S-1 ILMU PERTANIAN","S-1 SOSIAL EKONOMI PERTANIAN","S-1 MANAJEMEN HUTAN","S-1 REKAYASA KEHUTANAN","S-1 SILVIKULTUR","S-1 KONSERVASI SUMBER DAYA HUTAN DAN EKOWISATA","S-1 ILMU PERIKANAN","S-1 TEKNOLOGI HASIL HUTAN","S-1 BIOLOGI TERAPAN","S-1 TEKNIK INFORMATIKA","S-1 ILMU BIOLOGI","S-1 GEOGRAFI","S-1 MIKROBIOLOGI","S-1 ILMU PETERNAKAN","S-1 BUDIDAYA HUTAN","S-1 ILMU KEHUTANAN","S-1 TEKNOLOGI INFORMASI","S-1 EKONOMI PEMBANGUNAN","S-1 SOSIOLOGI","S-1 SAINS INFORMASI GEOGRAFI","S-1 PENGELOLAAN SUMBER DAYA LAHAN","S-1 AGRIBISNIS","S-1 AGRONOMI","S-1 ILMU LINGKUNGAN","S-1 KONSERVASI HUTAN","S-1 GEOGRAFI LINGKUNGAN","S-1 PERENCANAAN WILAYAH DAN KOTA","S-1 ANTROPOLOGI","S-1 ILMU SOSIOLOGI","S-1 MANAJEMEN SUMBER DAYA LAHAN","S-1 ILMU TANAH","S-1 PEMBANGUNAN WILAYAH","S-1 ADMINISTRASI NEGARA","S-1 ILMU EKONOMI","S-1 PEMULIAAN TANAMAN","S-1 PENGELOLAAN SUMBER DAYA PERAIRAN","S-1 LINGKUNGAN","S-1 SOSIAL EKONOMI PETERNAKAN","S-1 KARTOGRAFI DAN PENGINDERAAN JAUH","S-1 MANAJEMEN ATAU PENGELOLAAN SUMBER DAYA LAHAN","S-1 PROTEKSI TANAMAN","S-1 ILMU KOMPUTER","S-1 INFORMATIKA","S-1 KONSERVASI SUMBER DAYA ALAM","S-1 SISTEM DAN TEKNOLOGI INFORMASI","S-1 MATEMATIKA","S-1 KRIMINOLOGI","S-1 KELAUTAN","S-1 TEKNIK GEODESI","S-1 GEOFISIKA","S-1 PENYULUHAN PERTANIAN","S-1 TEKNIK PERTANIAN","S-1 OSEANOGRAFI","S-1 BUDIDAYA PERAIRAN","S-1 SOSIAL EKONOMI PERIKANAN","S-1 TEKNIK KELAUTAN","S-1 TEKNOLOGI PANGAN DAN HASIL PERTANIAN","S-1 ILMU PANGAN","S-1 TEKNOLOGI HASIL PETERNAKAN","S-1 GEODESI","S-1 ILMU INFORMATIKA","S-1 PSIKOLOGI","S-1 KONSERVASI SUMBER DAYA HUTAN","S-1 TEKNIK KEHUTANAN","S-1 GEOGRAFI DAN ILMU LINGKUNGAN","S-1 TEKNIK GEOFISIKA","S-1 TEKNIK KOMPUTER","S-1 KESEHATAN LINGKUNGAN","S-1 METEOROLOGI","S-1 DESAIN KOMUNIKASI VISUAL","S-1 MANAJEMEN SUMBER DAYA PERAIRAN","S-1 ILMU POLITIK","S-1 PEMANFAATAN SUMBER DAYA PERIKANAN","S-1 REKAYASA PERTANIAN","S-1 TEKNOLOGI HASIL PERIKANAN","S-1 TEKNOLOGI HASIL PERAIRAN","S-1 ILMU ATAU SAINS KELAUTAN","S-1 AGROBISNIS PERIKANAN","S-1 PENYULUHAN DAN KOMUNIKASI PERTANIAN","S-1 MANAJEMEN AGRIBISNIS","S-1 MANAJEMEN ATAU PENGELOLAAN SUMBER DAYA PERAIRAN","S-1 SUMBER DAYA AKUATIK","S-1 PRODUKSI TERNAK","S-1 SAINS DATA","S-1 PERTANIAN BERKELANJUTAN","S-1 ILMU HAMA DAN PENYAKIT PERTANIAN","S-1 EKONOMI PANGAN DAN PERTANIAN","S-1 NUTRISI TERNAK","S-1 PEMBANGUNAN PETERNAKAN","S-1 ILMU DAN INDUSTRI PETERNAKAN","S-1 BUDIDAYA TERNAK","S-1 PRODUKSI DAN TEKNOLOGI PAKAN TERNAK","S-1 NUTRISI DAN TEKNOLOGI PAKAN TERNAK","S-1 BIOTEKNOLOGI PETERNAKAN","S-1 ADMINISTRASI BISNIS","S-1 HUBUNGAN MASYARAKAT","S-1 TEKNIK SIPIL","S-1 AGROTEKNOLOGI","S-1 STUDI PEMERINTAHAN","S-1 HUBUNGAN INTERNASIONAL","S-1 KEDOKTERAN HEWAN","S-1 KIMIA","S-1 PEMBANGUNAN WILAYAH DAN KOTA","S-1 TEKNIK LINGKUNGAN","S-1 MANAJEMEN DAN KEBIJAKAN PUBLIK","S-1 AGROEKOTEKNOLOGI","S-1 TEKNIK INDUSTRI","S-1 TEKNIK ELEKTRO","S-1 REKAYASA PERANGKAT LUNAK","S-1 TEKNOLOGI PANGAN","S-1 KEBIJAKAN PUBLIK","S-1 GEOLOGI","S-1 ARSITEKTUR","S-1 ILMU ADMINISTRASI NEGARA","S-1 SAINS KOMUNIKASI","S-1 PENDIDIKAN KOMPUTER","S-1 SAINS INFORMASI","S-1 MANAJEMEN KOMUNIKASI","S-1 SAINS KELAUTAN","S-1 LOGISTIK","S-1 SAINS LINGKUNGAN","S-1 SAINS PANGAN","S-1 ILMU MANAJEMEN","S-1 MANAJEMEN PEMERINTAHAN","S-1 KEBIJAKAN PEMERINTAHAN","S-1 TEKNIK GEOMATIKA","S-1 ADMINISTRASI PEMERINTAHAN DAERAH","S-1 STUDI KEBIJAKAN PUBLIK","S-1 PERENCANAAN WILAYAH","S-1 KOMUNIKASI PEMBANGUNAN","S-1 KESEHATAN MASYARAKAT","S-1 REKAYASA KOMPUTER","S-1 PENDIDIKAN TEKNOLOGI INFORMASI","S-1 TEKNOLOGI PENDIDIKAN","S-1 REKAYASA SISTEM KOMPUTER","S-1 JURNALISTIK","S-1 EKONOMI SYARIAH","S-1 ILMU PERPUSTAKAAN","S-1 TEKNIK PERTAMBANGAN","S-1 MANAJEMEN PENDIDIKAN","S-1 ADMINISTRASI","S-1 PLANOLOGI","S-1 PENDIDIKAN EKONOMI","S-1 STATISTIKA TERAPAN","S-1 EKONOMI SUMBER DAYA","S-1 ILMU KESEJAHTERAAN SOSIAL","S-1 KEARSIPAN","S-1 PEMBANGUNAN SOSIAL","S-1 TEKNIK MESIN","S-1 ADMINISTRASI PAJAK","S-1 SASTRA INDONESIA","S-1 GIZI","S-1 MANAJEMEN PAJAK","S-1 PENDIDIKAN INFORMATIKA","S-1 PENDIDIKAN BAHASA DAN SASTRA INDONESIA","S-1 REKAYASA TELEKOMUNIKASI","S-1 ANTROPOLOGI SOSIAL","S-1 ILMU ADMINISTRASI NIAGA","S-1 FILSAFAT","S-1 TEKNIK TELEKOMUNIKASI","S-1 BIMBINGAN DAN KONSELING","S-1 SEJARAH","S-1 BAHASA DAN KEBUDAYAAN INGGRIS","S-1 PENDIDIKAN BAHASA JEPANG","S-1 BAHASA ARAB","S-1 PENDIDIKAN JASMANI","S-1 BAHASA PERANCIS","S-1 PENDIDIKAN BAHASA ARAB","S-1 FILM DAN TELEVISI","S-1 PENDIDIKAN KOPERASI","S-1 PENDIDIKAN KIMIA","S-1 EKONOMI KOPERASI","S-1 PENDIDIKAN GURU PENDIDIKAN ANAK USIA DINI","S-1 SASTRA PERANCIS","S-1 FILM","S-1 BAHASA DAN KEBUDAYAAN ARAB","S-1 PENDIDIKAN AGAMA ISLAM","S-1 PENDIDIKAN KEAGAMAAN KRISTEN","S-1 PENDIDIKAN KEAGAMAAN BUDDHA","S-1 PENDIDIKAN JASMANI SD","S-1 PENDIDIKAN KEAGAMAAN KATOLIK","S-1 PENDIDIKAN KEAGAMAAN HINDU","S-1 BAHASA DAN KEBUDAYAAN INDONESIA","S-1 TEKNIK","S-1 BUDIDAYA PERTANIAN","S-1 TEKNOLOGI HASIL PERTANIAN","S-1 ARKEOLOGI","S-1 BUDIDAYA PERIKANAN","S-1 AGRONOMI DAN HORTIKULTURA","S-1 TEKNIK GEOLOGI","S-1 BIOTEKNOLOGI","S-1 TEKNIK FISIKA","S-1 SAINS KOMPUTASI","S-1 ILMU KOMPUTASI","S-1 BIOKIMIA","S-1 KESEJAHTERAAN SOSIAL","S-2 DOKTER HEWAN","S-2 SISTEM INFORMASI","S-2 ILMU HUKUM","S-2 PSIKOLOGI","S-2 ILMU KOMPUTER","S-2 EKONOMI SYARIAH","S-2 AKUNTANSI","S-2 TEKNOLOGI INFORMASI","S-2 ILMU KOMUNIKASI","S-2 TEKNIK INFORMATIKA","S-2 STATISTIKA","S-2 BIOLOGI","S-2 HUKUM","S-2 PENDIDIKAN AGAMA ISLAM","S-2 PENDIDIKAN BAHASA ARAB","S-2 MATEMATIKA","S-2 PENDIDIKAN BAHASA INDONESIA","S-2 MANAJEMEN","S-2 PENDIDIKAN ANAK USIA DINI","S-2 PENDIDIKAN MATEMATIKA","S-2 SAINS DATA","S-2 PENDIDIKAN BIOLOGI","S-2 ILMU AL-QUR`AN DAN TAFSIR","S-2 ILMU EKONOMI","S-2 PSIKOLOGI PENDIDIKAN","S-2 SOSIOLOGI","S-2 HUKUM KELUARGA ISLAM","S-2 PENDIDIKAN BAHASA INGGRIS","S-2 KESEHATAN MASYARAKAT","S-2 EKONOMI","S-2 BIMBINGAN DAN KONSELING","S-2 ILMU POLITIK","S-2 STUDI ISLAM","S-2 MANAJEMEN PENDIDIKAN","S-2 BISNIS DIGITAL","S-2 KIMIA","S-2 PARIWISATA","S-2 ILMU MANAJEMEN","S-2 ANTROPOLOGI","S-2 PENDIDIKAN SENI","S-2 PENDIDIKAN OLAHRAGA","S-2 DESAIN KOMUNIKASI VISUAL","S-2 TEKNOLOGI PENDIDIKAN","S-2 BIOTEKNOLOGI","S-2 PENDIDIKAN PANCASILA DAN KEWARGANEGARAAN","S-2 HUKUM BISNIS","S-2 PSIKOLOGI KLINIS","S-2 PERBANKAN SYARIAH","S-2 ILMU HADIS","S-2 HUKUM ISLAM","S-3 PENDIDIKAN AGAMA ISLAM","S-3 HUKUM ISLAM","S-3 EKONOMI SYARIAH","S-3 STUDI ISLAM","S-3 HUKUM","S-3 MANAJEMEN PENDIDIKAN","S-3 ILMU AL-QURAN DAN TAFSIR","S-3 PENDIDIKAN BAHASA ARAB","S-3 PENDIDIKAN DASAR","S-3 EKONOMI","S-3 EKONOMI ISLAM","S-3 PENDIDIKAN ANAK USIA DINI","S-3 PSIKOLOGI","S-3 TEKNOLOGI PENDIDIKAN","S-3 PENDIDIKAN BAHASA INGGRIS","PROFESI DOKTER GIGI","PROFESI DOKTER","PROFESI DOKTER SPESIALIS ANESTESIOLOGI DAN REANIMASI","PROFESI DOKTER HEWAN","PROFESI APOTEKER","PROFESI NERS","PROFESI BIDAN","PROFESI FISIOTERAPIS","PROFESI DOKTER SPESIALIS UROLOGI","PROFESI DOKTER SPESIALIS PATOLOGI KLINIK","PROFESI FISIKAWAN MEDIK","PROFESI PSIKOLOGI (MINAT PSIKOLOGI KLINIS)","NERS SPESIALIS KEPERAWATAN KOMUNITAS","NERS SPESIALIS KEPERAWATAN MEDIKAL BEDAH","DOKTER SPESIALIS ANAK","DOKTER SPESIALIS RADIOLOGI","DOKTER SPESIALIS MATA","DOKTER SPESIALIS PARU","DOKTER SPESIALIS PULMONOLOGI DAN ILMU KEDOKTERAN RESPIRASI","DOKTER SPESIALIS KEJIWAAN","SPESIALIS JANTUNG DAN PEMBULUH DARAH","SPESIALIS ANESTESIOLOGI DAN TERAPI INTENSIF","SPESIALIS PENYAKIT DALAM","SPESIALIS BEDAH","SPESIALIS OBSTETRI DAN GINEKOLOGI","SPESIALIS NEUROLOGI","SPESIALIS SARAF","SPESIALIS UROLOGI","SPESIALIS RADIOLOGI KLINIK","SPESIALIS PATOLOGI KLINIK","SPESIALIS PATOLOGI ANATOMIK","SPESIALIS ILMU KESEHATAN MATA","SPESIALIS KEDOKTERAN FISIK DAN REHABILITASI","SPESIALIS BEDAH SARAF","SPESIALIS KEDOKTERAN JIWA"];
+// "s1 akuntansi", "D3 Kebidanan", "Strata 1 Hukum" -> SSCASN spelling "S-1 AKUNTANSI", "D-III KEBIDANAN", "S-1 HUKUM"
+function normMajor(x){
+  let t = String(x||"").toUpperCase().replace(/\s+/g," ").trim();
+  t = t.replace(/^(STRATA|SARJANA)\s*(1|I)\b/,"S-1").replace(/^STRATA\s*(2|II)\b|^MAGISTER\b/,"S-2").replace(/^STRATA\s*(3|III)\b|^DOKTORAL\b/,"S-3").replace(/^DIPLOMA\s*/,"D-");
+  const J = [[/^S\s*-?\s*1\b/,"S-1"],[/^S\s*-?\s*2\b/,"S-2"],[/^S\s*-?\s*3\b/,"S-3"],[/^D\s*-?\s*(IV|4)\b/,"D-IV"],[/^D\s*-?\s*(III|3)\b/,"D-III"],[/^D\s*-?\s*(II|2)\b/,"D-II"],[/^D\s*-?\s*(I|1)\b/,"D-I"]];
+  for (const [re,r] of J) if (re.test(t)) return t.replace(re, r).replace(/\s+/g," ").trim();
+  return t;
+}
+const majorField = (id, value) => h("label",{class:"f"}, "Pendidikan terakhir & jurusan (seperti di ijazah)",
+  h("input",{id, list:id+"-dl", value:value||"", autocomplete:"off", placeholder:"mis. S-1 AKUNTANSI, D-III KEBIDANAN, SMK TEKNIK MESIN"}),
+  h("datalist",{id:id+"-dl"}, MAJORS.map(m=>h("option",{value:m}))),
+  h("span",{class:"small muted", style:"font-weight:400", text:"Semua jenjang: SMA/SMK, D-III, D-IV, S-1, S-2, S-3, profesi. Tulis bebas; ejaannya disamakan dengan SSCASN."}));
+
+// ---------- jalur formasi & ambang SKD (from /v1/rules, with the 2026 umum numbers as fallback) ----------
+const JALUR = {umum:"Umum", cumlaude_diaspora:"Lulusan terbaik (cumlaude) / diaspora", afirmasi:"Afirmasi (disabilitas, putra/putri Papua & daerah tertinggal)"};
+const jalur = () => JALUR[S.prefs && S.prefs.jalur] ? S.prefs.jalur : "umum";
+function ambang(){
+  const R = Array.isArray(REMOTE.rules) ? REMOTE.rules : [];
+  const rule = k => R.find(x=>x.rule_key===k), num = (k, d) => { const r = rule(k); return r && r.value_num != null ? r.value_num : d; };
+  const tiuOf = (r, d) => { const m = r && /TIU min(?:imal)?\s*(\d+)/i.exec(r.value_text||""); return m ? Number(m[1]) : d; };
+  const j = jalur();
+  if (j === "cumlaude_diaspora"){ const r = rule("ambang_khusus_cumlaude"); return {j, sub:{tiu:tiuOf(r,85)}, total:num("ambang_khusus_cumlaude",311), old:!r || r.status==="tahun_lalu"}; }
+  if (j === "afirmasi"){ const r = rule("ambang_khusus_afirmasi"); return {j, sub:{tiu:tiuOf(r,60)}, total:num("ambang_khusus_afirmasi",286), old:!r || r.status==="tahun_lalu"}; }
+  const sub = {twk:num("ambang_twk",AMBANG.twk), tiu:num("ambang_tiu",AMBANG.tiu), tkp:num("ambang_tkp",AMBANG.tkp)};
+  return {j, sub, total:num("ambang_total_min", sub.twk+sub.tiu+sub.tkp), old:false};
+}
+// parts of a tryout that miss the learner's thresholds: [[label, kurang], ...]
+function ambangMiss(s){
+  const A = ambang(), tot = s.twk+s.tiu+s.tkp, out = [];
+  for (const k of Object.keys(A.sub)) if (s[k] < A.sub[k]) out.push([k.toUpperCase(), A.sub[k]-s[k]]);
+  if (tot < A.total) out.push(["Total", A.total-tot]);
+  return out;
+}
+function ambangText(){
+  const A = ambang(), parts = Object.keys(A.sub).map(k=>k.toUpperCase()+" "+A.sub[k]);
+  const body = A.j === "umum" ? parts.join(", ") : "total "+A.total+" dan "+parts.join(", ");
+  return "Ambang SKD jalur "+JALUR[A.j]+": "+body+"."+(A.old ? " Angka ini dari aturan 2024; aturan 2026 untuk jalur ini belum terbit." : "")+" Yang maju ke SKB hanya peringkat teratas sebanyak 3× kebutuhan formasi.";
+}
 let GOALS = {toefl:true, penerjemah:true};
 function applyProfile(){
   const pf = (S.account && S.account.profile) || {};
@@ -512,6 +594,7 @@ function applyProfile(){
   GOALS = {toefl: !pf.goals || pf.goals.toefl !== false, penerjemah: !pf.goals || !!pf.goals.penerjemah};
   if (pf.exam_date) S.examDate = pf.exam_date;
   if (S.account && S.account.name) S.name = S.account.name;
+  replan();
 }
 const allowedGroup = g => g === "toefl" ? GOALS.toefl : g === "tr" ? GOALS.penerjemah : true;
 function onAuth(r){
@@ -520,6 +603,12 @@ function onAuth(r){
   if (CAP && LN){ askPerms().then(()=>scheduleAll()).then(render); }
 }
 let authMode = null;
+const jalurField = (id, val) => h("label",{class:"f"}, "Jalur formasi yang kamu ikuti",
+  h("select",{id}, Object.entries(JALUR).map(([k,n])=>h("option",{value:k, selected: k===val ? true : null}, n))),
+  h("span",{class:"small muted", style:"font-weight:400", text:"Menentukan ambang SKD yang dipakai di tab Pantau. Pilih Umum bila ragu."}));
+const menitField = (id, val) => h("label",{class:"f"}, "Waktu belajar per hari",
+  h("select",{id}, [[30,"± 30 menit (sibuk kerja/kuliah)"],[60,"± 60 menit"],[90,"90 menit atau lebih"]].map(([m,n])=>h("option",{value:m, selected: m===val ? true : null}, n))),
+  h("span",{class:"small muted", style:"font-weight:400", text:"Sesi harian dipendekkan agar muat. Tryout dan simulasi lengkap tetap berdurasi asli."}));
 function renderAuth(){
   document.getElementById("tabs").hidden = true; document.getElementById("cta").hidden = true;
   const err = h("div",{class:"small b", style:"color:var(--cpns)", role:"alert"});
@@ -552,19 +641,20 @@ function renderAuth(){
       field("pw1","Kata sandi",{type:"password", autocomplete:"current-password", required:true}), err, btn);
   } else if (authMode === "register"){
     const btn = h("button",{class:"btn", type:"submit"}, "Buat akun");
-    const dl = h("datalist",{id:"majors"}, MAJORS.map(m=>h("option",{value:m})));
     form = h("form",{class:"stack16", onsubmit:e=>{ e.preventDefault();
         if (v("pw1").length < 8) return err.textContent = "Kata sandi minimal 8 karakter.";
+        S.prefs = Object.assign(S.prefs||{}, {jalur:v("rJalur")||"umum", menit:Number(v("rMenit"))||60}); save();
         run(btn, "/v1/auth/register", {username:v("user").trim().toLowerCase(), password:v("pw1"), name:v("nm").trim(),
-          profile:{pendidikan:v("major").trim().toUpperCase()||null, domisili:v("dom").trim()||null, goals:{toefl:document.getElementById("gT").checked, penerjemah:document.getElementById("gP").checked}}}); }},
+          profile:{pendidikan:normMajor(v("major"))||null, domisili:v("dom").trim()||null, goals:{toefl:document.getElementById("gT").checked, penerjemah:document.getElementById("gP").checked}}}); }},
       h("div",{class:"h", text:"Buat akun baru"}),
       field("nm","Nama panggilan",{required:true, maxlength:"60"}),
       field("user","Nama pengguna",{autocapitalize:"none", autocomplete:"username", pattern:"[a-z0-9_.]{3,30}", title:"3–30 huruf kecil, angka, titik atau garis bawah", required:true}),
       field("pw1","Kata sandi (min. 8 karakter)",{type:"password", autocomplete:"new-password", minlength:"8", required:true}),
-      h("label",{class:"f"}, "Jurusan (seperti di ijazah)", h("input",{id:"major", list:"majors", placeholder:"mis. S-1 PENDIDIKAN BAHASA INGGRIS"}), dl),
+      majorField("major"),
       field("dom","Domisili",{placeholder:"mis. Sidoarjo, Jawa Timur"}),
-      h("div",{class:"small b", text:"Tujuan selain CPNS"}),
-      h("label",{class:"row small"}, h("input",{type:"checkbox", id:"gT", checked:true, style:"width:24px;min-height:24px"}), "Tes TOEFL ITP"),
+      jalurField("rJalur", "umum"), menitField("rMenit", 60),
+      h("div",{class:"small b", text:"Tujuan selain CPNS (boleh dikosongkan)"}),
+      h("label",{class:"row small"}, h("input",{type:"checkbox", id:"gT", style:"width:24px;min-height:24px"}), "Tes TOEFL ITP"),
       h("label",{class:"row small"}, h("input",{type:"checkbox", id:"gP", style:"width:24px;min-height:24px"}), "Sertifikasi penerjemah"), err, btn);
   }
   $app.replaceChildren(h("div",{class:"onb"},
@@ -587,7 +677,8 @@ function openProfile(){
     const v = id => document.getElementById(id).value;
     const btn = h("button",{class:"btn", type:"submit"}, "Simpan profil");
     const form = h("form",{class:"stack16", onsubmit:async e=>{ e.preventDefault(); btn.disabled = true; err.textContent = "";
-        const profile = {pendidikan:v("pMajor").trim().toUpperCase()||null, domisili:v("pDom").trim()||null, target_jabatan:v("pJab").trim()||null,
+        S.prefs = Object.assign(S.prefs||{}, {jalur:v("pJalur"), menit:Number(v("pMenit"))||90}); save();
+        const profile = {pendidikan:normMajor(v("pMajor"))||null, domisili:v("pDom").trim()||null, target_jabatan:v("pJab").trim()||null,
           exam_date: v("pExam")||null, target_skd: Number(v("pSkd"))||400, target_toefl: Number(v("pToefl"))||550,
           goals:{toefl:document.getElementById("pgT").checked, penerjemah:document.getElementById("pgP").checked}, mode: v("pMode")};
         try { S.account = await apiCall("/v1/me/profile", {name:v("pName").trim(), profile}); applyProfile(); save(); scheduleAll(); syncAll(); close(); toast("Profil disimpan — rencana disesuaikan"); render(); }
@@ -595,10 +686,11 @@ function openProfile(){
       h("div",{class:"h", text:"Profil belajar"}),
       h("p",{class:"small muted", text:"Akun @"+(A.username||"-")+". Profil menentukan formasi, kabar seleksi, sesi latihan dan target yang kamu lihat."}),
       h("label",{class:"f"}, "Nama panggilan", h("input",{id:"pName", value:A.name||"", maxlength:"60", required:true})),
-      h("label",{class:"f"}, "Jurusan (seperti di ijazah)", h("input",{id:"pMajor", list:"majors2", value:pf.pendidikan||""}), h("datalist",{id:"majors2"}, MAJORS.map(m=>h("option",{value:m})))),
+      majorField("pMajor", pf.pendidikan),
       h("label",{class:"f"}, "Domisili", h("input",{id:"pDom", value:pf.domisili||""})),
       h("label",{class:"f"}, "Jabatan yang dilamar (bila sudah memilih)", h("input",{id:"pJab", value:pf.target_jabatan||"", placeholder:"mis. Pranata Hubungan Masyarakat Ahli Pertama"})),
       h("label",{class:"f"}, "Tanggal ujian SKD (dari kartu ujian)", h("input",{id:"pExam", type:"date", min:"2027-01-01", max:"2027-03-31", value:pf.exam_date||""})),
+      jalurField("pJalur", jalur()), menitField("pMenit", (S.prefs && S.prefs.menit) || 90),
       h("div",{class:"g2"}, h("label",{class:"f"}, "Target total SKD", h("input",{id:"pSkd", type:"number", min:"311", max:"550", value:pf.target_skd||400})),
         h("label",{class:"f"}, "Target TOEFL ITP", h("input",{id:"pToefl", type:"number", min:"310", max:"677", value:pf.target_toefl||550}))),
       h("div",{class:"small b", text:"Tujuan selain CPNS"}),
@@ -961,7 +1053,7 @@ function renderTarget(){
   out.push(monitorCard(), ...monitorDetail());
   out.push(h("div",{class:"sec-t", text:"Skor & target"}));
   out.push(...[readinessCard(), skdCard(), GOALS.toefl && toeflCard(), GOALS.penerjemah && trCard()].filter(Boolean));
-  out.push(h("p",{class:"small muted", text:"Ambang SKD 2026 dilaporkan sama dengan 2024: TWK 65, TIU 80, TKP 166. Yang maju ke SKB hanya peringkat teratas sebanyak 3× kebutuhan formasi."}));
+  out.push(h("p",{class:"small muted", text:ambangText()}));
   return out;
 }
 function goalShell(g, title, body, kind, hist){
@@ -986,12 +1078,14 @@ function skdCard(){
   if (!last) body.push(h("p",{class:"muted", text:"Belum ada hasil. Kerjakan tryout pertama di Sabtu minggu ini — anggap saja foto \"sebelum\". Skornya rendah pun tidak apa-apa."}));
   else {
     const tot = last.twk+last.tiu+last.tkp, gap = GOAL.skd - tot, prev = L[L.length-2];
-    const head = gap>0 ? "Kurang "+gap+" poin lagi menuju 400" : "Sudah "+(-gap)+" poin di atas target 🎉";
+    const head = gap>0 ? "Kurang "+gap+" poin lagi menuju "+GOAL.skd : "Sudah "+(-gap)+" poin di atas target 🎉";
     body.push(h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"row", style:"align-items:baseline;gap:8px"}, h("span",{class:"big", text:tot}), h("span",{class:"muted", text:"dari 550"})), h("div",{class:"b", text:head}),
       prev ? h("div",{class:"small muted", text: trend(tot, prev.twk+prev.tiu+prev.tkp, "poin", "tryout sebelumnya")}) : null));
     body.push(h("div",{class:"meter", html:'<i style="width:'+Math.min(100,tot/550*100)+'%"></i><span class="mk" style="left:'+(GOAL.skd/550*100)+'%" title="target"></span>'}));
-    body.push(h("div",{class:"chips"}, ["twk","tiu","tkp"].map(k=>{ const v=last[k], a=AMBANG[k];
-      return h("span",{class:"chip "+(v>=a?"ok":"no"), text: k.toUpperCase()+(v>=a ? " lolos ✓" : " kurang "+(a-v)+" poin")}); })));
+    const A = ambang(), checks = Object.keys(A.sub).map(k=>[k.toUpperCase(), last[k], A.sub[k]]);
+    if (A.j !== "umum" || tot < A.total) checks.push(["Total", tot, A.total]);
+    body.push(h("div",{class:"chips"}, checks.map(([n,v,a])=> h("span",{class:"chip "+(v>=a?"ok":"no"), text: n+(v>=a ? " lolos ✓" : " kurang "+(a-v)+" poin")}))));
+    if (A.j !== "umum") body.push(h("div",{class:"small muted", text:"Ambang jalur "+JALUR[A.j]+"."}));
     const sp = spark(L.map(s=>s.twk+s.tiu+s.tkp), GOAL.skd, 300, 420); if (sp) body.push(sp);
   }
   const hist = L.slice().reverse().map(s=> h("div",{class:"r"}, h("div",{class:"grow"}, h("div",{class:"b", text:(s.twk+s.tiu+s.tkp)+" poin"}), h("div",{class:"small muted", text:dShort(fromKey(s.date))+" · TWK "+s.twk+" · TIU "+s.tiu+" · TKP "+s.tkp})), delBtn(s)));
@@ -1048,8 +1142,8 @@ function openScore(kind){
     fields = [h("div",{class:"g3"}, num("a","TWK","dari 150",150), num("b","TIU","dari 175",175), num("c","TKP","dari 225",225)),
       h("p",{class:"small muted", text:"Isi nilai per bagian di akhir tryout. TWK dan TIU selalu kelipatan 5; TKP antara 45 dan 225."})];
     read = () => { const v = ["a","b","c"].map(id=>document.getElementById(id).value); if (v.some(x=>x==="")) return null; const [twk,tiu,tkp]=v.map(Number); if (twk%5 || tiu%5 || tkp<45 || twk>150 || tiu>175 || tkp>225) return null; return {twk,tiu,tkp}; };
-    preview = s => { const tot = s.twk+s.tiu+s.tkp, miss = ["twk","tiu","tkp"].filter(k=>s[k]<AMBANG[k]);
-      return ["Total "+tot+" dari 550", miss.length ? "Belum lolos di "+miss.map(k=>k.toUpperCase()+" (kurang "+(AMBANG[k]-s[k])+")").join(", ") : "Ketiga bagian lolos batas ✓" ]; };
+    preview = s => { const tot = s.twk+s.tiu+s.tkp, miss = ambangMiss(s);
+      return ["Total "+tot+" dari 550", miss.length ? "Belum lolos di "+miss.map(([n,k])=>n+" (kurang "+k+")").join(", ") : "Lolos ambang jalurmu ✓" ]; };
   } else if (kind==="toefl"){
     title = "Skor TOEFL";
     const kindSel = h("div",{class:"g2", role:"radiogroup"});
@@ -1145,16 +1239,63 @@ function renderLatihan(){
   return out;
 }
 
+/* =================== FORMASI: posisi & lokasi =================== */
+// Detail per formasi from /v1/formasi items. Fields the server does not send yet (lokasi, usia, penghasilan) are simply left out.
+const rupiah = n => n >= 1e6 ? "Rp"+(Math.round(n/1e5)/10).toString().replace(".",",")+" jt" : "Rp"+Math.round(n/1000)+" rb";
+function openFormasi(jabatan){
+  const FM = REMOTE.formasi || {};
+  let all = (FM.items||[]).filter(x=> !jabatan || x.jabatan === jabatan);
+  const capped = !jabatan && FM.total_formasi > all.length;
+  const kinds = [...new Set(all.map(x=>x.jenis_formasi).filter(Boolean))];
+  let q = "", kind = "", shown = 40;
+  const list = h("div",{class:"stack"}), count = h("div",{class:"small muted", role:"status"});
+  const card = x => {
+    const lok0 = x.lokasi || x.unit, lok = lok0 && lok0 !== x.instansi ? lok0 : null, usia = x.usia_min || x.usia_max ? "Usia "+(x.usia_min||"?")+"–"+(x.usia_max||"?") : null;
+    const gaji = x.penghasilan_min ? rupiah(Number(x.penghasilan_min))+(x.penghasilan_max && x.penghasilan_max != x.penghasilan_min ? "–"+rupiah(Number(x.penghasilan_max)) : "")+"/bln" : null;
+    return h("div",{class:"live", style:"gap:6px"},
+      jabatan ? null : h("div",{class:"b", text:x.jabatan}),
+      h("div",{class: jabatan ? "b" : "small b", text:x.instansi || "-"}),
+      lok ? h("div",{class:"small muted", text:"📍 "+lok.split(/\s*\|\s*/).join(" › ")}) : null,
+      h("div",{class:"chips"}, h("span",{class:"chip ok", text:x.kebutuhan+" kursi"}), x.jenis_formasi ? h("span",{class:"chip", text:x.jenis_formasi}) : null,
+        usia ? h("span",{class:"chip", text:usia}) : null, gaji ? h("span",{class:"chip", text:gaji}) : null));
+  };
+  const draw = () => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = all.filter(x=> (!kind || x.jenis_formasi === kind) && words.every(w=> [x.instansi, x.lokasi, x.unit, x.jabatan].join(" ").toLowerCase().includes(w)));
+    count.textContent = hits.length+" formasi · "+hits.reduce((a,x)=>a+(x.kebutuhan||0),0)+" kursi"+(capped ? " (dari "+FM.total_formasi+" formasi; yang terbesar ditampilkan — buka per jabatan untuk daftar lengkap)" : "");
+    list.replaceChildren(...hits.slice(0, shown).map(card),
+      ...(hits.length > shown ? [h("button",{class:"btn ghost", onclick:()=>{ shown += 40; draw(); }}, "Tampilkan lebih banyak")] : []),
+      ...(hits.length ? [] : [h("p",{class:"small muted", text:"Tidak ada formasi yang cocok. Coba kata lain, mis. nama kabupaten atau instansi."})]));
+  };
+  const chip = (v, n) => h("button",{class:"chip fm-k"+(v===kind?" on":""), "aria-pressed": v===kind ? "true" : "false", onclick:e=>{ kind = v; shown = 40;
+    e.currentTarget.parentNode.querySelectorAll(".fm-k").forEach(b=>{ const on = b===e.currentTarget; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); draw(); }}, n);
+  draw();
+  sheet(close => [
+    h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text:FM.pendidikan || ""}), h("div",{class:"h", text: jabatan || "Semua formasi untuk jurusanmu"})),
+    h("input",{type:"search", placeholder:"Cari kabupaten, provinsi atau instansi", "aria-label":"Cari lokasi atau instansi", oninput:e=>{ q = e.target.value; shown = 40; draw(); }}),
+    kinds.length > 1 ? h("div",{class:"chips"}, chip("", "Semua"), kinds.map(k=>chip(k, k))) : null,
+    count, list,
+    h("p",{class:"small muted", text:(FM.catatan || "Formasi bisa berubah.")+(FM.diambil ? " Data "+FM.diambil.slice(0,10)+"." : "")}),
+    h("a",{class:"link small", href:"https://sscasn.bkn.go.id/daftar-formasi", target:"_blank", rel:"noopener", text:"Buka SSCASN untuk mendaftar ↗"}),
+    h("button",{class:"btn ghost", onclick:close}, "Tutup")
+  ]);
+  // one jabatan: ask the server for every lokasi of that jabatan (the synced list holds only the biggest formasi)
+  if (jabatan && navigator.onLine && FM.pendidikan){
+    apiCall("/v1/formasi?limit=1000&pendidikan="+encodeURIComponent(FM.pendidikan)+"&jabatan="+encodeURIComponent(jabatan))
+      .then(d=>{ const xs = ((d && d.items)||[]).filter(x=>x.jabatan === jabatan); if (xs.length > all.length && list.isConnected){ all = xs; draw(); } }).catch(()=>{});
+  }
+}
+
 /* =================== PERJALANAN =================== */
 function renderJalan(){
   const t = today(), wNow = Math.min(WEEKS, Math.max(1, weekOf(t))), started = idx(t)>=0, exam = EXAM();
   const daysToExam = Math.round((exam - t)/86400000);
   const out = [h("div",{class:"stack", style:"gap:4px"}, h("div",{class:"small muted", text: started ? "Minggu ke-"+wNow+" dari "+WEEKS : "Dimulai "+until(START)}),
-    h("div",{class:"h", text: daysToExam > 0 ? "Ujian SKD "+until(exam) : daysToExam === 0 ? "Hari ini ujian SKD — semangat!" : "SKD sudah lewat — lanjut ke TOEFL & SKB"}))];
+    h("div",{class:"h", text: daysToExam > 0 ? "Ujian SKD "+until(exam) : daysToExam === 0 ? "Hari ini ujian SKD — semangat!" : "SKD sudah lewat — lanjut ke "+afterName()}))];
 
   // exam date: the plan bends around it
   const dateIn = h("input",{type:"date", id:"examDate", value:keyOf(exam), min:"2027-01-01", max:"2027-03-31", "aria-label":"Tanggal ujian SKD", style:"width:auto;flex:none",
-    onchange:e=>{ if (!e.target.value) return; S.examDate = e.target.value; save(); scheduleAll(); toast("Rencana disesuaikan ke "+dayLong(fromKey(e.target.value)));
+    onchange:e=>{ if (!e.target.value) return; S.examDate = e.target.value; replan(); save(); scheduleAll(); toast("Rencana disesuaikan ke "+dayLong(fromKey(e.target.value)));
       if (S.account){ const pf = Object.assign({}, S.account.profile||{}, {exam_date:e.target.value}); apiCall("/v1/me/profile", {profile:pf}).then(a=>{ S.account = a; save(); }).catch(()=>{}); }
       render(); }});
   out.push(h("div",{class:"card stack", style:"padding:16px"},
@@ -1162,7 +1303,7 @@ function renderJalan(){
       h("div",{class:"small muted", text: S.examDate ? "Disimpan dari kartu ujian." : "Sementara 2 Feb 2027 (laporan media). Ganti begitu kartu ujian keluar di SSCASN."})), dateIn)));
 
   // this week
-  const wkk = wk(wNow), ph = phases()[phaseOf(wNow)], msDone = !!S.ms[wNow], examSoon = wNow <= examWeek();
+  const wkk = wk(wNow), ph = phases()[Math.max(0, phaseOf(wNow))], msDone = !!S.ms[wNow], examSoon = wNow <= examWeek();
   const rows3 = (examSoon ? [["cpns",wkk[0]],["toefl",wkk[1]]] : [["cpns",wkk[0]],["toefl",wkk[1]],["tr",wkk[2]]]).filter(([g])=>allowedGroup(g));
   out.push(h("div",{class:"card stack16"},
     h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"small muted", text:"Fokus minggu ini · "+dShort(addDays(START,(wNow-1)*7))+" – "+dShort(addDays(START,(wNow-1)*7+6))}), h("div",{class:"b", text:"Fase "+ph.n}))),
@@ -1174,11 +1315,14 @@ function renderJalan(){
   // positions that accept the learner's major (from SSCASN, via the database)
   const pend = S.account && S.account.profile && S.account.profile.pendidikan, FM = REMOTE.formasi;
   if (pend){
-    const per = FM && FM.pendidikan === pend ? FM.per_jabatan : null;
+    const per = FM && FM.pendidikan === pend ? FM.per_jabatan : null, nItems = per ? (FM.items||[]).length : 0;
     out.push(h("div",{class:"sec-t", text:"Formasi untuk jurusanmu"}));
     out.push(h("div",{class:"card stack", style:"padding:16px"},
       h("div",{class:"small muted", text:pend}),
-      per && per.length ? h("div",{class:"stack"}, per.map(x=> h("div",{class:"row"}, h("div",{class:"grow b", text:x.jabatan}), h("span",{class:"pill", text:x.kebutuhan+" kursi"})))) :
+      per && per.length ? h("div",{class:"stack"}, per.map(x=> h("button",{class:"row fm-row", "aria-label":"Lihat lokasi formasi "+x.jabatan, onclick:()=>openFormasi(x.jabatan)},
+          h("div",{class:"grow b", text:x.jabatan}), h("span",{class:"pill", text:x.kebutuhan+" kursi"}), h("span",{class:"muted", "aria-hidden":"true", text:"›"})))) : null,
+      per && nItems ? h("button",{class:"btn soft", onclick:()=>openFormasi(null)}, "Lihat semua "+(FM.total_formasi || nItems)+" formasi & lokasinya") : null,
+      per && per.length ? null :
         h("p",{class:"small", text: FM ? "Data formasi untuk jurusan ini belum ada di database kami. Cari langsung di SSCASN dengan filter Nama Pendidikan." : "Tersambung internet sekali untuk memuat formasi."}),
       S.account.profile.target_jabatan ? h("div",{class:"small b", text:"Jabatan pilihanmu: "+S.account.profile.target_jabatan}) : null,
       h("a",{class:"link small", href:"https://sscasn.bkn.go.id/daftar-formasi", target:"_blank", rel:"noopener", text:"Cek detail & lokasi di SSCASN ↗"})));
@@ -1334,8 +1478,8 @@ function syncAll(){
       catch(e){ if (e.status === 422){ S.outbox.shift(); save(); continue; } break; }
     }
     const pend = S.account && S.account.profile && S.account.profile.pendidikan;
-    const jobs = [apiCall("/v1/findings"+(pend ? "?pendidikan="+encodeURIComponent(pend) : "")).then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d), apiCall("/v1/topics").then(d=>REMOTE.topics=d)];
-    if (pend) jobs.push(apiCall("/v1/formasi?limit=60&pendidikan="+encodeURIComponent(pend)).then(d=>REMOTE.formasi=d));
+    const jobs = [apiCall("/v1/findings"+(pend ? "?pendidikan="+encodeURIComponent(pend) : "")).then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d), apiCall("/v1/topics").then(d=>REMOTE.topics=d), apiCall("/v1/rules").then(d=>{ if (Array.isArray(d)) REMOTE.rules = d; })];
+    if (pend) jobs.push(apiCall("/v1/formasi?limit=400&pendidikan="+encodeURIComponent(pend)).then(d=>REMOTE.formasi=d));
     if (S.api.token) jobs.push(apiCall("/v1/me").then(d=>{ S.account = d; applyProfile(); save(); }));
     if (S.api.token) jobs.push(apiCall("/v1/me/readiness").then(d=>REMOTE.readiness=d), apiCall("/v1/me/mastery").then(d=>REMOTE.mastery=d));
     const res = await Promise.allSettled(jobs);
