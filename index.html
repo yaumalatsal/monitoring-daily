@@ -1293,7 +1293,7 @@ function openFormasi(jabatan){
     h("button",{class:"btn ghost", onclick:close}, "Tutup")
   ]);
   // one jabatan: ask the server for every lokasi of that jabatan (the synced list holds only the biggest formasi)
-  if (jabatan && navigator.onLine && FM.pendidikan){
+  if (jabatan && navigator.onLine && FM.pendidikan && !FM.langsung){
     apiCall("/v1/formasi?limit=1000&pendidikan="+encodeURIComponent(FM.pendidikan)+"&jabatan="+encodeURIComponent(jabatan))
       .then(d=>{ const xs = ((d && d.items)||[]).filter(x=>x.jabatan === jabatan); if (xs.length > all.length && list.isConnected){ all = xs; draw(); } }).catch(()=>{});
   }
@@ -1315,7 +1315,7 @@ function renderFormasi(){
       h("button",{class:"btn soft", onclick:openProfile}, "Isi profil")));
     return out;
   }
-  const per = FM && FM.pendidikan === pend ? (FM.per_jabatan || []) : [];
+  const per = FM && fmSame(FM.pendidikan, pend) ? (FM.per_jabatan || []) : [];
   const base = FMT.jab ? (FMT.full[FMT.jab] || (FM.items||[]).filter(x=>x.jabatan===FMT.jab)) : (per.length ? FM.items || [] : []);
 
   // filters: jalur (from profile) + age (asked here, kept locally)
@@ -1327,8 +1327,15 @@ function renderFormasi(){
       h("button",{class:"link small", onclick:openProfile}, "Ubah")),
     h("div",{class:"row"}, h("div",{class:"grow"}, h("div",{class:"small b", text:"Usiamu saat pendaftaran"}), h("div",{class:"small muted", text:"Untuk menyaring batas usia formasi. Kosongkan kalau tidak perlu."})), usiaIn)));
 
+  const refresh = h("button",{class:"btn soft", onclick:e=>{ const b = e.currentTarget; b.disabled = true; b.textContent = "Memuat formasi dari SSCASN…";
+    loadFormasi(pend, true).then(()=>{ saveRemote(); toast("Formasi diperbarui"); }).catch(()=> toast("Gagal memuat formasi. Cek internet lalu coba lagi.")).finally(render); }}, fmLoading ? "Memuat formasi dari SSCASN…" : "Muat ulang formasi");
   if (!per.length){
-    out.push(h("div",{class:"card small", text: FM ? "Data formasi untuk jurusan ini belum ada di database kami. Cari langsung di SSCASN dengan filter Nama Pendidikan." : "Tersambung internet sekali untuk memuat formasi."}));
+    const why = fmLoading ? "Sedang memuat daftar formasi dari SSCASN (sekitar 4 MB, sekali tiap 6 jam)…"
+      : FM && FM.langsung ? "SSCASN tidak punya formasi untuk \""+normMajor(pend)+"\". Pastikan jurusan di profil sama persis dengan ijazah (pilih dari daftar saat mengetik), atau coba ejaan lain."
+      : nativeHttp() ? (REMOTE.formasiErr ? "Belum bisa mengambil data dari SSCASN ("+REMOTE.formasiErr+"). Cek internet lalu muat ulang." : "Formasi belum dimuat. Ketuk Muat ulang.")
+      : "Daftar formasi lengkap dimuat langsung dari SSCASN di aplikasi Android. Di versi web ini datanya belum tersedia untuk jurusanmu.";
+    out.push(h("div",{class:"card stack", style:"padding:16px"}, h("p",{class:"small", text:why}), nativeHttp() ? refresh : null,
+      h("button",{class:"link small", style:"align-self:flex-start", onclick:openProfile}, "Cek jurusan di profil")));
     out.push(h("a",{class:"link small", href:"https://sscasn.bkn.go.id/daftar-formasi", target:"_blank", rel:"noopener", text:"Buka daftar formasi SSCASN ↗"}));
     return out;
   }
@@ -1357,13 +1364,14 @@ function renderFormasi(){
     h("input",{type:"search", value:FMT.q, placeholder:"Cari kabupaten, provinsi atau instansi", "aria-label":"Cari lokasi atau instansi", oninput:e=>{ FMT.q = e.target.value; FMT.shown = 30; draw(); }}),
     h("div",{class:"chips"}, h("span",{class:"small muted", style:"align-self:center", text:"Urutkan:"}), sortChip("kursi","Kursi terbanyak"), sortChip("gaji","Gaji tertinggi")),
     count, list));
+  if (nativeHttp()) out.push(refresh);
   out.push(h("p",{class:"small muted", text:"Kursi banyak belum tentu saingan sedikit: jumlah pelamar baru terlihat setelah pendaftaran ditutup. "+((FM.catatan || "Formasi bisa berubah."))+(FM.diambil ? " Data "+FM.diambil.slice(0,10)+"." : "")}));
   out.push(h("a",{class:"link small", href:"https://sscasn.bkn.go.id/daftar-formasi", target:"_blank", rel:"noopener", text:"Buka SSCASN untuk mendaftar ↗"}));
   return out;
 }
 function loadJab(j){
   const FM = REMOTE.formasi || {};
-  if (!j || FMT.full[j] || !navigator.onLine || !FM.pendidikan) return;
+  if (!j || FMT.full[j] || !navigator.onLine || !FM.pendidikan || FM.langsung) return;
   apiCall("/v1/formasi?limit=1000&pendidikan="+encodeURIComponent(FM.pendidikan)+"&jabatan="+encodeURIComponent(j))
     .then(d=>{ const xs = ((d && d.items)||[]).filter(x=>x.jabatan === j); if (xs.length){ FMT.full[j] = xs; if (tab==="formasi" && FMT.jab===j) render(); } }).catch(()=>{});
 }
@@ -1397,7 +1405,7 @@ function renderJalan(){
   // positions that accept the learner's major (from SSCASN, via the database)
   const pend = S.account && S.account.profile && S.account.profile.pendidikan, FM = REMOTE.formasi;
   if (pend){
-    const per = FM && FM.pendidikan === pend ? FM.per_jabatan : null, nItems = per ? (FM.items||[]).length : 0;
+    const per = FM && fmSame(FM.pendidikan, pend) ? FM.per_jabatan : null, nItems = per ? (FM.items||[]).length : 0;
     out.push(h("div",{class:"sec-t", text:"Formasi untuk jurusanmu"}));
     out.push(h("div",{class:"card stack", style:"padding:16px"},
       h("div",{class:"small muted", text:pend}),
@@ -1549,6 +1557,55 @@ function queueMock(s){
   syncAll();
 }
 let syncing = null;
+/* ---------- formasi straight from SSCASN (Android app) ----------
+   The server's /v1/formasi only holds a small snapshot. The SSCASN API refuses web pages from other sites (CORS),
+   but a native request from the APK (CapacitorHttp) is a plain client call, the same GET the SSCASN page makes.
+   The full list (~4 MB) is downloaded at most once per 6 hours and only the rows for the learner's major are kept. */
+const BKN = "https://api-rekrutmen.bkn.go.id/portal/api/";
+const fmSame = (a, b) => !!a && !!b && normMajor(a) === normMajor(b);
+function nativeHttp(){ const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.CapacitorHttp; }
+async function bknGet(path){
+  const r = await nativeHttp().get({url:BKN+path, headers:{Accept:"application/json"}, responseType:"json", connectTimeout:20000, readTimeout:90000});
+  let d = r.data; if (typeof d === "string") d = JSON.parse(d);
+  if (r.status !== 200 || !d || d.error !== false || !Array.isArray(d.data)) throw new Error("SSCASN "+r.status);
+  return d.data;
+}
+// nama_pendidikan holds several majors split by | or / outside brackets; "S-1 SEMUA JURUSAN" takes any S-1 (same rules as the SSCASN page)
+function splitPend(f){ const out = []; let depth = 0, cur = "";
+  for (const ch of String(f||"")){ if (ch==="(") depth++; else if (ch===")") depth = Math.max(0, depth-1);
+    if ((ch==="|" || ch==="/") && !depth){ out.push(cur); cur = ""; } else cur += ch; }
+  out.push(cur); return out.map(x=>x.trim()).filter(Boolean); }
+function acceptsMajor(field, want){
+  const cut = x => { const i = x.indexOf(" "); return i < 0 ? [x, ""] : [x.slice(0,i), x.slice(i+1)]; }, [jw, mw] = cut(want);
+  return splitPend(field).some(p=>{ const a = normMajor(p); if (a === want) return true; const [ja, ma] = cut(a); return ja === jw && (ma === "SEMUA JURUSAN" || mw === "SEMUA JURUSAN"); });
+}
+async function formasiDirect(pend){
+  const evs = (await bknGet("event")).filter(e=>e.event_id && e.nama_event), ev = evs.find(e=>/casn nasional/i.test(e.nama_event)) || evs[0];
+  if (!ev || !/^[0-9a-fA-F-]{36}$/.test(ev.event_id)) throw new Error("SSCASN: seleksi tidak ditemukan");
+  const want = normMajor(pend), rows = await bknGet("spf/"+ev.event_id);
+  const hits = rows.filter(r=>acceptsMajor(r.nama_pendidikan, want)).sort((a,b)=>(Number(b.jumlah)||0)-(Number(a.jumlah)||0));
+  const per = new Map();
+  hits.forEach(r=>{ const j = String(r.nama_jabatan||"").trim(), x = per.get(j) || {jabatan:j, kebutuhan:0, formasi:0}; x.kebutuhan += Number(r.jumlah)||0; x.formasi++; per.set(j, x); });
+  const items = hits.slice(0, 1500).map(r=>({id:r.id, jabatan:String(r.nama_jabatan||"").trim(), instansi:r.instansi, lokasi:r.lokasi_formasi, jenis_formasi:r.jenis_formasi,
+    kebutuhan:Number(r.jumlah)||0, usia_min:r.usia_min, usia_max:r.usia_max, penghasilan_min:r.penghasilan_min, penghasilan_max:r.penghasilan_max}));
+  const per_jabatan = [...per.values()].sort((a,b)=>b.kebutuhan-a.kebutuhan);
+  return {pendidikan:want, nama_event:ev.nama_event, total_formasi:hits.length, total_kebutuhan:per_jabatan.reduce((a,x)=>a+x.kebutuhan,0),
+    per_jabatan, items, diambil:new Date().toISOString(), langsung:true, sumber:"https://sscasn.bkn.go.id/daftar-formasi/",
+    catatan:"Diambil langsung dari daftar formasi SSCASN. Formasi bisa berubah; cek ulang di SSCASN sebelum mendaftar."};
+}
+let fmLoading = null;
+function loadFormasi(pend, force){
+  const FM = REMOTE.formasi, mine = FM && fmSame(FM.pendidikan, pend);
+  if (!force && mine && FM.langsung && Date.now() - Date.parse(FM.diambil) < 6*3600e3) return Promise.resolve();
+  if (fmLoading) return fmLoading;
+  fmLoading = (async ()=>{
+    if (nativeHttp()){ try { REMOTE.formasi = await formasiDirect(pend); return; } catch(e){ REMOTE.formasiErr = String(e && e.message || e); } }
+    const d = await apiCall("/v1/formasi?limit=400&pendidikan="+encodeURIComponent(pend));
+    if (!(mine && FM.langsung)) REMOTE.formasi = d;   // an older full copy beats the server's snapshot
+  })().finally(()=>{ fmLoading = null; });
+  return fmLoading;
+}
+
 function syncAll(){
   if (syncing) return syncing;
   syncing = (async ()=>{
@@ -1561,7 +1618,7 @@ function syncAll(){
     }
     const pend = S.account && S.account.profile && S.account.profile.pendidikan;
     const jobs = [apiCall("/v1/findings"+(pend ? "?pendidikan="+encodeURIComponent(pend) : "")).then(d=>REMOTE.findings=d), apiCall("/v1/schedule").then(d=>REMOTE.schedule=d), apiCall("/v1/topics").then(d=>REMOTE.topics=d), apiCall("/v1/rules").then(d=>{ if (Array.isArray(d)) REMOTE.rules = d; })];
-    if (pend) jobs.push(apiCall("/v1/formasi?limit=400&pendidikan="+encodeURIComponent(pend)).then(d=>REMOTE.formasi=d));
+    if (pend) jobs.push(loadFormasi(pend));
     if (S.api.token) jobs.push(apiCall("/v1/me").then(d=>{ S.account = d; applyProfile(); save(); }));
     if (S.api.token) jobs.push(apiCall("/v1/me/readiness").then(d=>REMOTE.readiness=d), apiCall("/v1/me/mastery").then(d=>REMOTE.mastery=d));
     const res = await Promise.allSettled(jobs);
