@@ -305,6 +305,7 @@ const PRACTICE = {
  "TIU-K": {topic:"TIU.NUM.KUANT", n:10},
  "TWK-2": {section:"TWK", n:15},
  "SKD-2": {section:"TWK,TIU", n:40},
+ "TKP-1": {topic:"TKP", n:20},
  "ENG": {topic:"TF.VOCAB", n:8},
  "TF-1": {topic:"TF.STRUCT", n:10},
  "TF-2": {topic:"TF.WE", n:10},
@@ -348,7 +349,7 @@ const HOW = {
  "TIU-4":["10 soal gambar (8 menit) lalu 20 soal padanan kata, sinonim, antonim (8 menit).","Tiga perempat soal benar."],
  "TKP-1":["20 soal dalam 15 menit. Setelahnya, untuk tiap soal tulis kenapa jawaban terbaik itu terbaik: melayani, profesional, mau bekerja sama, berinisiatif, tidak menyalahkan orang lain. Semua ini ada di nilai ASN BerAKHLAK.","Rata-rata jawabanmu bernilai 4 dari 5."],
  "SKD-1":["Kondisikan seperti ujian: 110 soal, 100 menit, HP jauh, tanpa jeda. Lewati soal yang makan lebih dari 1½ menit dan kembali di akhir. Setelah selesai, catat hasilnya di tab Target.","Lolos ambang jalurmu dan total mendekati targetmu."],
- "SKD-2":["40 soal campuran TWK dan TIU dari bank soal, sekitar 37 menit. TKP tidak ada di bank karena kunci resminya tidak dipublikasikan; latih TKP lewat tryout.","Minimal 30 dari 40 benar, selesai tepat waktu."],
+ "SKD-2":["40 soal campuran TWK dan TIU dari bank soal, sekitar 37 menit. TKP dilatih terpisah di sesi TKP.","Minimal 30 dari 40 benar, selesai tepat waktu."],
  "TIU-H":["Soal hitung cepat dari bank soal: pecahan, desimal, persen. Tanpa kalkulator, kerjakan di kertas. Hafalkan pasangan umum seperti 0,125 = 1/8.","13 dari 15 benar."],
  "TIU-L":["Soal silogisme dari bank soal. Gambar lingkaran Venn atau tulis bentuknya (jika P maka Q). Hati-hati dengan kesimpulan yang membalik kalimat.","7 dari 8 benar."],
  "TIU-K":["Perbandingan kuantitatif: hitung nilai P dan Q dulu, baru pilih hubungannya. Ingat: x% dari y selalu sama dengan y% dari x.","9 dari 10 benar."],
@@ -1176,21 +1177,27 @@ function openScore(kind){
 }
 
 /* =================== LATIHAN (three tracks) =================== */
-const VERIF = {kutipan_dicek_otomatis:"Kutipan dicek ke naskah UUD 1945.", dihitung_otomatis:"Kunci dihitung dan diperiksa ulang otomatis.",
+const VERIF = {skor_latihan_tkp:"Skor latihan 1–5 disusun dari nilai dasar ASN BerAKHLAK; BKN tidak memublikasikan kunci TKP resmi.", sumber_dicantumkan:"Soal bawaan aplikasi; sumber hukum atau kamus dicantumkan di pembahasan.", kutipan_dicek_otomatis:"Kutipan dicek ke naskah UUD 1945.", dihitung_otomatis:"Kunci dihitung dan diperiksa ulang otomatis.",
   aturan_logika:"Bentuk penalaran sah.", aturan_bahasa:"Kunci berdasarkan aturan bahasa yang disebut di penjelasan.",
   sumber_kbbi:"Sesuai KBBI / padanan istilah Badan Bahasa.", bukti_teks_dicek:"Bukti jawaban dicek ada di bacaan.", bukti_naskah_dicek:"Bukti jawaban dicek ada di naskah audio."};
 const focusMode = () => (S.account && S.account.profile && S.account.profile.mode) || "skd_dulu";
 const SEIMBANG = {Senin:["TF-1","Structure TOEFL (bank soal)",15], Selasa:["TR-K","Kata baku KBBI (bank soal)",15], Rabu:["TF-6","Kosakata akademik (bank soal)",15],
   Kamis:["TR-3","Padanan istilah (bank soal)",15], Jumat:["TF-2","Written Expression (bank soal)",15]};
 const TRACKS = [
- {g:"cpns", name:"CPNS · SKD", note:"TKP tidak ada di bank soal karena kunci resminya tidak dipublikasikan — latih lewat tryout dan kartu BerAKHLAK di tab Materi.", items:[
-   {name:"Campuran SKD (TWK + TIU)", cfg:{section:"TWK,TIU", n:30}},
-   {name:"Pasal UUD 1945", cfg:{section:"TWK", n:15}, topic:"TWK"},
+ {g:"cpns", name:"CPNS · SKD", note:"Soal TWK dan TIU verbal bawaan aplikasi mencantumkan sumber hukum atau kamus di pembahasan. Skor TKP adalah skor latihan berdasarkan nilai BerAKHLAK, karena BKN tidak memublikasikan kunci TKP resmi. Soal bawaan bisa dikerjakan tanpa internet, tapi hasilnya belum tercatat di server.", items:[
+   {name:"Campuran SKD (TWK + TIU + TKP)", cfg:{section:"TWK,TIU,TKP", n:30}},
+   {name:"TWK campuran", cfg:{section:"TWK", n:15}, topic:"TWK"},
+   {name:"Nasionalisme", cfg:{topic:"TWK.NAS", n:10}, topic:"TWK.NAS"},
+   {name:"Bela negara", cfg:{topic:"TWK.BELA", n:8}, topic:"TWK.BELA"},
+   {name:"Integritas", cfg:{topic:"TWK.INT", n:8}, topic:"TWK.INT"},
+   {name:"Bahasa negara", cfg:{topic:"TWK.BAHASA", n:8}, topic:"TWK.BAHASA"},
+   {name:"TKP: situasi kerja (skor 1–5)", cfg:{topic:"TKP", n:10}, topic:"TKP"},
    {name:"Hitung cepat", cfg:{topic:"TIU.NUM.HITUNG", n:15}, topic:"TIU.NUM.HITUNG"},
    {name:"Soal cerita", cfg:{topic:"TIU.NUM.CERITA", n:10}, topic:"TIU.NUM.CERITA"},
    {name:"Deret angka", cfg:{topic:"TIU.NUM.DERET", n:10}, topic:"TIU.NUM.DERET"},
    {name:"Perbandingan kuantitatif", cfg:{topic:"TIU.NUM.KUANT", n:10}, topic:"TIU.NUM.KUANT"},
-   {name:"Silogisme", cfg:{topic:"TIU.VERBAL", n:8}, topic:"TIU.VERBAL"}]},
+   {name:"Verbal: analogi, sinonim, antonim, silogisme", cfg:{topic:"TIU.VERBAL", n:10}, topic:"TIU.VERBAL"},
+   {name:"Silogisme", cfg:{topic:"TIU.VERBAL.SILOGISME", n:8}, topic:"TIU.VERBAL.SILOGISME"}]},
  {g:"toefl", name:"TOEFL ITP", note:"Soal buatan sendiri mengikuti format TOEFL ITP (bukan soal ETS). Setiap latihan bisa dikerjakan sebagai Latihan (benar/salah langsung) atau Mode tes (berwaktu, nilai di akhir). Listening dibacakan suara HP dan bisa dikerjakan tanpa internet; hasilnya belum tercatat di server.", items:[
    {name:"⏱ Tes harian TOEFL", cfg:{test:"daily"}, sub:"25 soal · ±21 menit · 3 bagian seperti ujian"},
    {name:"⏱ Simulasi TOEFL ITP lengkap", cfg:{test:"full"}, sub:"140 soal · 115 menit · Paket 1 atau 2"},
@@ -1213,7 +1220,7 @@ const TRACKS = [
 function topicStats(prefix){
   const T2 = REMOTE.topics || [], M = REMOTE.mastery || [];
   const inT = c => c === prefix || c.startsWith(prefix+".");
-  const count = T2.filter(t=>inT(t.code)).reduce((a,t)=>a+Number(t.questions||0),0);
+  const count = T2.filter(t=>inT(t.code)).reduce((a,t)=>a+Number(t.questions||0),0) + (SKDB||[]).filter(q=>inT(q.topic_code)).length;
   const ms = M.filter(m=>inT(m.topic_code)); const ans = ms.reduce((a,m)=>a+m.answered,0);
   const pct = ans ? Math.round(ms.reduce((a,m)=>a+m.pct*m.answered,0)/ans) : null;
   return {count, ans, pct};
@@ -1682,13 +1689,30 @@ async function localSet(cfg){
   }
   return shuffled(pool).slice(0, cfg.n || 10);
 }
+/* bundled SKD bank (skd-bank.json): TWK and TIU verbal questions with sources, and TKP with practice scores 1–5.
+   It is mixed into the server's questions for the same topic, and works offline on its own. */
+let SKDB = null;
+async function skdBank(){
+  if (!SKDB) SKDB = await fetch("./skd-bank.json").then(r=>{ if (!r.ok) throw new Error("bank"); return r.json(); }).then(d=>d.questions);
+  return SKDB;
+}
+skdBank().then(()=>{ if (S.started && tab==="latih" && !$layer.firstChild) render(); }).catch(()=>{});
+const inTopic = (code, pre) => code === pre || String(code).startsWith(pre+".");
+const skdFor = (cfg, all) => { const secs = cfg.section ? cfg.section.split(",") : null;
+  return all.filter(q=> cfg.topic ? inTopic(q.topic_code, cfg.topic) : secs ? secs.includes(q.section_code) : false); };
 async function serverSet(cfg){
   const qp = new URLSearchParams({n:String(cfg.n)}); if (cfg.topic) qp.set("topic", cfg.topic); if (cfg.section) qp.set("section", cfg.section);
-  return (await apiCall("/v1/practice?"+qp.toString())).questions;
+  const local = /^(TWK|TIU|TKP)/.test(cfg.topic || cfg.section || "") ? skdFor(cfg, await skdBank().catch(()=>[])) : [];
+  let remote = [];
+  if (!/^TKP/.test(cfg.topic || "")) try { remote = (await apiCall("/v1/practice?"+qp.toString())).questions || []; } catch(e){ if (!local.length) throw e; }
+  return local.length ? shuffled(remote.concat(local)).slice(0, cfg.n) : remote;
 }
 const loadSet = cfg => cfg.local ? localSet(cfg) : serverSet(cfg);
-const gradeLocal = (q, chosen) => ({id:q.id, correct: chosen===q.key, answer_key:q.key, explanation:q.explanation,
-  verification: q.script ? "bukti_naskah_dicek" : q.part==="R" ? "bukti_teks_dicek" : "aturan_bahasa"});
+const gradeLocal = (q, chosen) => q.scores
+  ? ({id:q.id, correct: q.scores[chosen]===5, answer_key:q.key, score: chosen ? q.scores[chosen] : 0, verification:"skor_latihan_tkp",
+      explanation: "Skor tiap pilihan: "+Object.entries(q.scores).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+" = "+v).join(", ")+". "+q.explanation})
+  : ({id:q.id, correct: chosen===q.key, answer_key:q.key, explanation: q.explanation+(q.citation ? " Sumber: "+q.citation+"." : ""),
+      verification: q.script ? "bukti_naskah_dicek" : q.part==="R" ? "bukti_teks_dicek" : q.citation ? "sumber_dicantumkan" : "aturan_bahasa"});
 const PACE = q => q.part==="R" || /^TF\.READ/.test(q.topic_code||"") ? 66 : "SW".includes(q.part||"x") || /^TF\./.test(q.topic_code||"") ? 38 : 55;   // seconds per question, as in the real test
 const scaled = (key, benar, dari) => Math.round(31 + (dari ? benar/dari : 0) * ((key==="R" ? 67 : 68) - 31));
 const DIRECTIONS = {
@@ -1830,7 +1854,7 @@ async function openPractice(ctx){
         qBody(q),
         h("div",{class:"stack"}, q.options.map(o=> optBtn(o, cls(o), ()=>choose(o.key), r || a.pending))),
         r ? h("div",{class:"fb "+(r.correct?"ok":"no"), role:"status"},
-              h("div",{class:"b", text: r.correct ? (streak>=3 ? "Benar! 🔥 "+streak+" beruntun" : praise[cur%praise.length]) : "Belum tepat. Kuncinya "+r.answer_key+"."}),
+              h("div",{class:"b", text: r.correct ? (streak>=3 ? "Benar! 🔥 "+streak+" beruntun" : praise[cur%praise.length]) : (r.score != null ? "Skor "+r.score+" dari 5. Pilihan terbaik "+r.answer_key+"." : "Belum tepat. Kuncinya "+r.answer_key+".")}),
               h("div",{class:"small", text:r.explanation || ""}),
               readingType(q) && !r.correct ? h("div",{class:"small muted", text:"Strategi "+readingType(q).n+": "+readingType(q).tip}) : null,
               q.script ? h("details",null, h("summary",{class:"small muted", text:"Naskah audio"}), h("p",{class:"small", style:"white-space:pre-wrap;margin-top:6px", text:q.script})) : null)
